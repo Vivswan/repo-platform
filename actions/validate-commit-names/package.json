@@ -11,7 +11,7 @@
     "@commitlint/load": "21.2.4"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.7",
     "typescript": "^7.0.2"
   }
 }
