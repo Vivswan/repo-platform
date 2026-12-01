@@ -3,10 +3,12 @@
 # can override managed patterns.
 
 # Paths this repository's own workflows create inside the checkout (the sync's target and build checkouts, the docs-check
-# job's skills checkout), root-anchored so a nested folder of the same name is not swallowed.
+# job's skills checkout and the rule tree copied from it), root-anchored so a nested folder of the same name is not
+# swallowed.
 /target/
 /build/
 /.skills/
+/.vale-styles/
 
 # BEGIN REPO-PLATFORM MANAGED
 # Generated from github/gitignore - do not edit between the BEGIN/END
