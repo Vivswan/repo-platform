@@ -222,7 +222,6 @@ export const MODE_TOKENS = {
   grounds: {
     "--vp-c-bg": { light: "#f3f4f6", dark: "#16181d", print: "#ffffff" },
     "--vp-c-bg-alt": { light: "#f3f4f6", dark: "#16181d", print: "#ffffff" },
-    "--vp-c-bg-dark": { light: "#f3f4f6", dark: "#16181d" },
     "--vp-c-bg-elv": { light: "#ffffff", dark: "#1e2128", print: "#ffffff" },
     "--vp-c-bg-soft": { light: "#ffffff", dark: "#1e2128", print: "#ffffff" },
     "--vp-c-bg-soft-2": { light: "#eaecf0", dark: "#262a32", print: "#f3f4f6" },
@@ -257,9 +256,7 @@ export const MODE_TOKENS = {
     "--vp-c-text-2": { light: "#585f6c", dark: "#a5acb8", print: "#333840" },
     "--vp-c-text-3": { light: "#626a78", dark: "#8c94a6", print: "#4a505c" },
     "--vp-c-text-dark": { light: "#1c1f26", dark: "#e7e9ee" },
-    "--vp-color-fg-default": { light: "#1c1f26", dark: "#e7e9ee" },
     "--vp-color-fg-muted": { light: "#585f6c", dark: "#a5acb8" },
-    "--vp-color-fg-subtle": { light: "#626a78", dark: "#8c94a6" },
   },
   actionList: {
     "--color-action-list-item-default-hover-bg": {
