@@ -128,7 +128,7 @@ const PROBES = `(() => {
         open: isOpen(),
         column: round(column),
         natural: round(rect.width),
-        viewBox: viewBox[2],
+        viewBox: round(viewBox[2]),
         locked: getComputedStyle(document.body).overflow,
         focusInside: view().contains(document.activeElement),
         stage: { x: stage.left, y: stage.top, width: stage.width, height: stage.height },

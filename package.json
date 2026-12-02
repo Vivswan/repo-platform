@@ -19,9 +19,9 @@
     "postinstall": "for pkg in actions/*/package.json; do bun install --frozen-lockfile --silent --cwd \"${pkg%/package.json}\" || exit 1; done"
   },
   "devDependencies": {
-    "@actions/expressions": "^0.3.61",
+    "@actions/expressions": "^0.3.62",
     "@actions/tool-cache": "4.0.0",
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.9",
     "@types/bun": "1.4.5",
     "@types/http-link-header": "1.0.7",
     "colorjs.io": "0.7.1",
@@ -29,7 +29,7 @@
     "markdown-it": "15.0.3",
     "postcss": "8.5.33",
     "postcss-value-parser": "4.2.0",
-    "puppeteer-core": "25.17.0",
+    "puppeteer-core": "25.18.1",
     "typescript": "^7.0.2"
   },
   "dependencies": {
