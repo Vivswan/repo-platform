@@ -69,7 +69,9 @@ const syncOutcome = z.object({
   retired: z.array(retireRow),
   notes: z.array(z.string()),
   mirrors: z.array(mirrorRow),
-  pins: z.array(pinRow),
+  // The operator's delivery reads the summary of the writer at the build, which can be older than the delivery
+  // (sync-repos.yml runs the writer from `build/`); a writer from before the section pinned nothing.
+  pins: z.array(pinRow).default([]),
 });
 
 export const syncReport = syncOutcome.extend({

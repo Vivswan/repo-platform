@@ -6,6 +6,7 @@ import {
   REPLACED_HEADING,
   renderReport,
   type SyncOutcome,
+  syncReport,
   unifiedDiff,
 } from "../../../.github/scripts/sync/writer/report.ts";
 
@@ -25,6 +26,16 @@ const QUIET: SyncOutcome = {
   ],
   pins: [],
 };
+
+describe("syncReport", () => {
+  // sync-repos.yml runs the writer from the build checkout and the delivery from its own, so a build older than the
+  // Pinned packages section hands the delivery a summary without the field; refusing it would fail every row until
+  // stable caught up.
+  test("a summary from a writer that predates the pins section reads as no pins", () => {
+    const { pins: _, ...older } = buildReport(QUIET);
+    expect(syncReport.parse(older).pins).toEqual([]);
+  });
+});
 
 describe("holdReasons", () => {
   // The hold is decided here alone, from the rows, so no writer can forget to raise it: a row kind that stopped
