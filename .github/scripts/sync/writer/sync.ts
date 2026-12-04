@@ -10,7 +10,7 @@ import {
 } from "../../../../actions/plan/files_config.ts";
 import { declaredMirrors, type OwnedPaths, ownedPaths } from "../../../../actions/plan/mirrors.ts";
 import type { Registration } from "../../../../actions/plan/registration.ts";
-import { REGISTRATION_PATH } from "../../../../actions/shared/platform.ts";
+import { PLATFORM_SLUG, REGISTRATION_PATH } from "../../../../actions/shared/platform.ts";
 import { pathProblem } from "../../../../actions/shared/repo_path.ts";
 import type { Selection } from "../../../../actions/shared/selection.ts";
 import { sha256 } from "../../../../actions/shared/values.ts";
@@ -30,6 +30,7 @@ import {
   writeManifest,
 } from "./manifest.ts";
 import { applyMirrors, blockedAncestor, MirrorFailure, type MirrorRow } from "./mirrors.ts";
+import { type PinRow, pinPackages } from "./pin_packages.ts";
 import type { PlaceholderName, PlaceholderValues } from "./placeholders.ts";
 import {
   PLACEHOLDER_SOURCE,
@@ -234,6 +235,7 @@ function wroteChange(
   rows: WrittenRow[],
   retired: RetireRow[],
   mirrors: MirrorRow[],
+  pins: PinRow[],
   manifest: { before: Buffer | null; after: string },
 ): boolean {
   const manifestKept = manifest.before?.equals(Buffer.from(manifest.after, "utf-8")) ?? false;
@@ -241,6 +243,7 @@ function wroteChange(
     rows.some((row) => row.change !== "unchanged" && row.change !== "held") ||
     retired.some((row) => row.outcome === "deleted" || row.outcome === "region removed") ||
     mirrors.some((row) => row.outcome !== "current") ||
+    pins.some((row) => row.change === "updated") ||
     !manifestKept
   );
 }
@@ -504,13 +507,22 @@ export async function runSync(options: SyncOptions): Promise<SyncReport> {
 
   const writes = writeEntries(run, entries);
   const mirrorRows = mirrorWrites(run, writes, owned);
+  // The platform is a sync target of itself, and the manifests its pins are read from are their sources, not consumers:
+  // the validator at an older recorded commit would otherwise write that commit's pin back over a bump of one.
+  const selectedPins = config.packagePins.filter((pin) => selected.includes(pin.module));
+  const isPlatform = `${slug.owner}/${slug.name}`.toLowerCase() === PLATFORM_SLUG.toLowerCase();
+  const pins = pinPackages(
+    options.target,
+    selectedPins,
+    new Set(isPlatform ? selectedPins.map((pin) => pin.source) : []),
+  );
 
   const manifest = Object.fromEntries(next);
   const commit = judgedCommit({
     recorded,
     build: options.build,
     checkerMoved,
-    wroteChange: wroteChange(writes.rows, retired, mirrorRows, {
+    wroteChange: wroteChange(writes.rows, retired, mirrorRows, pins, {
       before: manifestBefore,
       after: renderManifest(manifest, recorded ?? options.build),
     }),
@@ -526,6 +538,7 @@ export async function runSync(options: SyncOptions): Promise<SyncReport> {
     retired,
     notes,
     mirrors: mirrorRows,
+    pins,
   });
 }
 

@@ -201,6 +201,21 @@ const pinSchema: z.ZodType<ModulePin> = z.strictObject({
     ),
 });
 
+/** A package the fleet gate runs at the version `actions/<action>/package.json` pins: the sync holds every target
+ *  package.json declaring `name` at that version, and `placeholder` names the placeholder that renders it. */
+export interface ModulePackage {
+  name: string;
+  action: string;
+  placeholder?: string;
+}
+
+/** A module package as written; the action is one directory under actions/. */
+const packageSchema: z.ZodType<ModulePackage> = z.strictObject({
+  name: z.string().regex(/^(@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/, "not a package name"),
+  action: moduleName,
+  placeholder: z.string().min(1).optional(),
+});
+
 /** A tracking label's `key` names the registration's `labels` key and the `<key>_label` placeholder. */
 const moduleDataShape = z.looseObject({
   description: z.string().min(1).optional(),
@@ -215,6 +230,7 @@ const moduleDataShape = z.looseObject({
     .optional(),
   path: z.string().min(1).optional(),
   pin: pinSchema.optional(),
+  packages: z.array(packageSchema).min(1).optional(),
 });
 
 /** Every key outside the shape is a many-of key (a block list a file entry's `blocks` names): a word there is refused, and blockLists reads it as a list. */
@@ -670,6 +686,27 @@ function readKeys(data: ConfigData): Set<string> {
   return keys;
 }
 
+/** One package is one pin: a second declaration of a name, or of a placeholder, would have the writer hold a target's
+ *  package.json to two versions, or render one token from two. */
+function packageProblems(modules: Record<string, ModuleData>): string[] {
+  const problems: string[] = [];
+  const seen = new Map<string, string>();
+  const once = (kind: string, value: string, where: string) => {
+    const earlier = seen.get(`${kind} ${value}`);
+    if (earlier === undefined) seen.set(`${kind} ${value}`, where);
+    else problems.push(`${where}: ${kind} '${value}' is already declared by ${earlier}`);
+  };
+  for (const [module, moduleData] of Object.entries(modules)) {
+    (moduleData.packages ?? []).forEach((item, index) => {
+      const where = `modules.${module}.packages[${index}]`;
+      once("package", item.name, where);
+      if (item.placeholder !== undefined) once("placeholder", item.placeholder, where);
+    });
+  }
+
+  return problems;
+}
+
 /** The mirror of the derived-list rule: a many-of key no file entry's blocks or when reads is a typo'd key (a retired
  *  spelling among them), refused here instead of silently dropping what the module meant to ship. */
 function moduleKeyProblems(data: ConfigData): string[] {
@@ -690,7 +727,7 @@ function moduleKeyProblems(data: ConfigData): string[] {
     }
   }
 
-  return problems;
+  return [...problems, ...packageProblems(data.modules)];
 }
 
 function duplicatePathProblems(files: FileEntry[]): string[] {

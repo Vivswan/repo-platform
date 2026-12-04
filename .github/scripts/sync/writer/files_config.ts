@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   blockSources,
   checkFilesConfig,
@@ -7,6 +7,7 @@ import {
   type FilesConfig,
   FilesConfigError,
   type ModuleData,
+  type ModulePackage,
   type RegionKind,
   SOURCE_PREFIX,
 } from "../../../../actions/plan/files_config.ts";
@@ -20,6 +21,7 @@ import {
 import { MANIFEST_NAME } from "../../../../actions/shared/platform.ts";
 import { walkFiles } from "../walk.ts";
 import {
+  ALWAYS_DERIVED,
   blocksAnchorProblem,
   isPlaceholderName,
   PLACEHOLDER_NAMES,
@@ -34,19 +36,126 @@ export interface TrackingTuple {
   description: string;
 }
 
+/** A module package with the version its action's package.json pins, the one the writer holds a target's manifests
+ *  to, and that manifest's path under the platform root: this repository syncs itself, so the manifest a pin is read
+ *  from is its source, never a consumer. */
+export interface PackagePin extends ModulePackage {
+  module: string;
+  version: string;
+  source: string;
+}
+
 export interface WriterFilesConfig extends FilesConfig {
   defaults: PlaceholderValues;
   trackingTuples: Record<string, TrackingTuple>;
+  packagePins: PackagePin[];
 }
+
+/** The registration may leave these unset, so a module must declare each default before a source may use it. */
+const DEFAULTED: readonly PlaceholderName[] = PLACEHOLDER_NAMES.filter(
+  (name) => !(ALWAYS_DERIVED as readonly string[]).includes(name),
+);
+
+/** An exact version, the only form a pin may take: a range would hold the fleet to nothing. */
+const EXACT_VERSION_RE = /^\d+\.\d+\.\d+$/;
 
 export function mentionsMarkers(text: string, markers: RegionMarkers): boolean {
   return [markers.begin, markers.end].some((marker) => substringCount(text, marker) > 0);
 }
 
-/** The registration may leave these unset, so a module must declare each default before a source may use it. */
-const DEFAULTED: readonly PlaceholderName[] = PLACEHOLDER_NAMES.filter((name) =>
-  /_label(_color|_description)?$/.test(name),
-);
+export interface PackagePins {
+  pins: PackagePin[];
+  problems: string[];
+}
+
+function actionDependency(manifest: string, name: string): string | null {
+  if (!existsSync(manifest)) return null;
+  try {
+    const parsed = JSON.parse(readFileSync(manifest, "utf-8")) as {
+      dependencies?: Record<string, unknown>;
+    };
+    const version = parsed.dependencies?.[name];
+    return typeof version === "string" ? version : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Each declared package's version, read from `actions/<action>/package.json` under the platform root. A manifest that
+ *  is missing, unparseable, or pins the package to anything but one exact version is a problem beside the grammar's,
+ *  as is a placeholder no module may declare: one the writer does not derive, or one every run already sets. */
+export function packagePins(config: FilesConfig, root: string): PackagePins {
+  const pins: PackagePin[] = [];
+  const problems: string[] = [];
+  for (const [module, data] of Object.entries<ModuleData>(config.modules)) {
+    (data.packages ?? []).forEach((item, index) => {
+      const where = `modules.${module}.packages[${index}]`;
+      const manifest = `actions/${item.action}/package.json`;
+      const version = actionDependency(join(root, manifest), item.name);
+      const found: string[] = [];
+      if (
+        item.placeholder !== undefined &&
+        !DEFAULTED.includes(item.placeholder as PlaceholderName)
+      ) {
+        found.push(`${where}: placeholder '${item.placeholder}' is not one a module declares`);
+      }
+      if (version === null || !EXACT_VERSION_RE.test(version)) {
+        found.push(
+          `${where}: ${manifest} must pin '${item.name}' under dependencies to one exact version`,
+        );
+      }
+      problems.push(...found);
+      if (found.length === 0 && version !== null) {
+        pins.push({ ...item, module, version, source: manifest });
+      }
+    });
+  }
+  return { pins, problems };
+}
+
+/** One module's claim on a placeholder's default: `where` names the data that made it, for the problem line. */
+interface Declaration {
+  name: string;
+  value: string;
+  module: string;
+  where: string;
+}
+
+/** A tracking label backs `<key>_label`, and its color and description when declared; a stream no placeholder
+ *  names declares a name the registry below ignores. */
+function labelDeclarations(config: FilesConfig): Declaration[] {
+  const found: Declaration[] = [];
+  for (const [module, data] of Object.entries<ModuleData>(config.modules)) {
+    if (data.tracking_label === undefined) continue;
+
+    const { key, default: value, color, description } = data.tracking_label;
+    const where = `modules.${module}.tracking_label`;
+    found.push({ name: `${key}_label`, value, module, where });
+    if (color !== undefined) {
+      found.push({ name: `${key}_label_color`, value: color, module, where });
+    }
+    if (description !== undefined) {
+      found.push({ name: `${key}_label_description`, value: description, module, where });
+    }
+  }
+  return found;
+}
+
+/** A package pin's placeholder is the pinned version. */
+function pinDeclarations(pins: PackagePin[]): Declaration[] {
+  const found: Declaration[] = [];
+  for (const pin of pins) {
+    if (pin.placeholder === undefined) continue;
+
+    found.push({
+      name: pin.placeholder,
+      value: pin.version,
+      module: pin.module,
+      where: `modules.${pin.module}.packages (${pin.name})`,
+    });
+  }
+  return found;
+}
 
 export interface PlaceholderDefaults {
   defaults: PlaceholderValues;
@@ -54,32 +163,28 @@ export interface PlaceholderDefaults {
 }
 
 /** Problems are returned, not thrown, so the load reports them beside the grammar's. */
-export function placeholderDefaults(config: FilesConfig): PlaceholderDefaults {
+export function placeholderDefaults(
+  config: FilesConfig,
+  pins: PackagePin[] = [],
+): PlaceholderDefaults {
   const problems: string[] = [];
   const defaults: PlaceholderValues = {};
   const by: Partial<Record<PlaceholderName, string>> = {};
-  const declare = (name: string, value: string, module: string, where: string) => {
-    if (!isPlaceholderName(name)) return;
+  for (const { name, value, module, where } of [
+    ...labelDeclarations(config),
+    ...pinDeclarations(pins),
+  ]) {
+    if (!isPlaceholderName(name)) continue;
+
     const earlier = by[name];
     if (earlier !== undefined) {
       problems.push(
         `${where}: names the {{${name}}} default a second time (modules.${earlier} already does)`,
       );
-      return;
+      continue;
     }
     by[name] = module;
     defaults[name] = value;
-  };
-  for (const [module, data] of Object.entries<ModuleData>(config.modules)) {
-    if (data.tracking_label !== undefined) {
-      const { key, default: value, color, description } = data.tracking_label;
-      const where = `modules.${module}.tracking_label`;
-      declare(`${key}_label`, value, module, where);
-      if (color !== undefined) declare(`${key}_label_color`, color, module, where);
-      if (description !== undefined) {
-        declare(`${key}_label_description`, description, module, where);
-      }
-    }
   }
   for (const name of config.placeholders) {
     if (!isPlaceholderName(name)) {
@@ -210,13 +315,16 @@ export function manifestPathProblems(config: FilesConfig): string[] {
     : [];
 }
 
-/** The document is judged before the tree so a forbidden entry is reported as such, not as a missing source. */
+/** The document is judged before the tree so a forbidden entry is reported as such, not as a missing source. The
+ *  package pins are read beside the data file: `files.yml` sits at the platform root, where `actions/` is. */
 export function loadFilesConfig(filesPath: string, tree: string): WriterFilesConfig {
   const label = "files.yml";
   const { config, problems } = checkFilesConfig(readFileSync(filesPath, "utf-8"), label);
-  const { defaults, problems: placeholderProblems } = placeholderDefaults(config);
+  const packages = packagePins(config, dirname(resolve(filesPath)));
+  const { defaults, problems: placeholderProblems } = placeholderDefaults(config, packages.pins);
   const tracking = trackingTuples(config);
   const all = [
+    ...packages.problems,
     ...placeholderProblems,
     ...tracking.problems,
     ...problems,
@@ -224,5 +332,5 @@ export function loadFilesConfig(filesPath: string, tree: string): WriterFilesCon
   ];
   if (all.length > 0) throw new FilesConfigError(label, all);
   verifySources(config, tree);
-  return { ...config, defaults, trackingTuples: tracking.tuples };
+  return { ...config, defaults, trackingTuples: tracking.tuples, packagePins: packages.pins };
 }

@@ -1034,6 +1034,7 @@ describe("boundedReport", () => {
       retired: [{ path: "old.yml", outcome: "held", detail: "edited locally" }],
       notes: ["unknown module dropped: unknown-one"],
       mirrors: [],
+      pins: [],
       templates: {},
     };
     const report = renderReport(buildReport(outcome));
@@ -1092,6 +1093,7 @@ describe("boundedReport", () => {
       retired: [],
       notes: [],
       mirrors: [],
+      pins: [],
       templates: {},
     };
     const report = renderReport(buildReport(outcome));

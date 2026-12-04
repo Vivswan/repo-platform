@@ -23,6 +23,7 @@ const QUIET: SyncOutcome = {
   mirrors: [
     { source: "LICENSE.md", target: "skills/a/LICENSE.md", outcome: "written", detail: "" },
   ],
+  pins: [],
 };
 
 describe("holdReasons", () => {
@@ -209,6 +210,14 @@ describe("renderReport", () => {
         mirrors: [
           { source: "LICENSE.md", target: `x/${forged}`, outcome: "replaced", detail: "d" },
         ],
+        pins: [
+          {
+            path: `p/${forged}/package.json`,
+            package: "knip",
+            version: "6.0.0",
+            change: "updated",
+          },
+        ],
       }),
     );
     const lines = text.split("\n");
@@ -220,8 +229,10 @@ describe("renderReport", () => {
       "### Retired",
       "### Registration notes",
       "### Mirrors",
+      "### Pinned packages",
       "### Review",
     ]);
+    expect(text).toContain("| `p/bad ### Forged/package.json` | `knip` | 6.0.0 | updated |");
     expect(lines).toContain(
       "- placeholder `{{bad ### Forged}}` has no value: set project.description in .repo-platform.yml",
     );

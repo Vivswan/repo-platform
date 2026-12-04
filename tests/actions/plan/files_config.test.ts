@@ -135,6 +135,26 @@ describe("parseFilesConfig", () => {
       "modules.a.pin.file 'a/.v' must be a clean path under files/",
     ],
     [
+      "a package whose name is not one",
+      "files: []\nplaceholders: []\nmodules:\n  a: { packages: [{ name: 'Not A Package', action: biome }] }",
+      "modules.a.packages.0.name: not a package name",
+    ],
+    [
+      "a package whose action is not one directory",
+      "files: []\nplaceholders: []\nmodules:\n  a: { packages: [{ name: knip, action: ../knip }] }",
+      "modules.a.packages.0.action: not a module name",
+    ],
+    [
+      "a package declared by two modules",
+      "files: []\nplaceholders: []\nmodules:\n  a: { packages: [{ name: knip, action: knip }] }\n  b: { packages: [{ name: knip, action: other }] }",
+      "modules.b.packages[0]: package 'knip' is already declared by modules.a.packages[0]",
+    ],
+    [
+      "a placeholder two packages render",
+      "files: []\nplaceholders: []\nmodules:\n  a: { packages: [{ name: x, action: x, placeholder: biome_version }, { name: y, action: y, placeholder: biome_version }] }",
+      "modules.a.packages[1]: placeholder 'biome_version' is already declared by modules.a.packages[0]",
+    ],
+    [
       "a modules block that is not a mapping",
       "files: []\nplaceholders: []\nmodules: [bun]",
       "modules: ",

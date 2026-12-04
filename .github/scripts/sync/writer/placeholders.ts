@@ -1,6 +1,8 @@
 // Substitution runs on source files only, never on content read from a target repository.
 
-export const PLACEHOLDER_NAMES = [
+/** The names every run has a value for: the registration, the repository slug, the clock, and the writer's flag set
+ *  them (registration.ts). Every other name is a module's to declare in files.yml before a source may use it. */
+export const ALWAYS_DERIVED = [
   "project_name",
   "project_slug",
   "description",
@@ -9,6 +11,10 @@ export const PLACEHOLDER_NAMES = [
   "copyright_holder",
   "year",
   "private",
+] as const;
+
+export const PLACEHOLDER_NAMES = [
+  ...ALWAYS_DERIVED,
   "fuzzer_label",
   "fuzzer_label_color",
   "fuzzer_label_description",
@@ -18,6 +24,7 @@ export const PLACEHOLDER_NAMES = [
   "site_label",
   "site_label_color",
   "site_label_description",
+  "biome_version",
 ] as const;
 
 export type PlaceholderName = (typeof PLACEHOLDER_NAMES)[number];

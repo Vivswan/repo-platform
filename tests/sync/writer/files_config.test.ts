@@ -5,6 +5,8 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   loadFilesConfig,
+  type PackagePin,
+  packagePins,
   placeholderDefaults,
   verifySources,
 } from "../../../.github/scripts/sync/writer/files_config.ts";
@@ -60,6 +62,7 @@ describe("placeholderDefaults", () => {
     text: string;
     defaults?: Record<string, string>;
     problems: string[];
+    pins?: PackagePin[];
   }>([
     {
       reason:
@@ -102,10 +105,106 @@ describe("placeholderDefaults", () => {
       text: "files: []\nplaceholders: [owner]",
       problems: ["placeholders: 'owner' is not one the writer derives"],
     },
-  ])("$reason", ({ text, defaults, problems }) => {
-    const result = placeholderDefaults(parseFilesConfig(text));
+    {
+      reason: "a package pin's placeholder is its version; one a label already names is refused",
+      text: "files: []\nplaceholders: [biome_version]\nmodules:\n  a: { tracking_label: { key: fuzzer, default: x } }",
+      pins: [
+        {
+          module: "a",
+          name: "@biomejs/biome",
+          action: "biome",
+          placeholder: "biome_version",
+          version: "2.0.0",
+          source: "actions/biome/package.json",
+        },
+        {
+          module: "a",
+          name: "knip",
+          action: "knip",
+          version: "6.0.0",
+          source: "actions/knip/package.json",
+        },
+        {
+          module: "a",
+          name: "y",
+          action: "y",
+          placeholder: "fuzzer_label",
+          version: "1.0.0",
+          source: "actions/y/package.json",
+        },
+      ],
+      defaults: { fuzzer_label: "x", biome_version: "2.0.0" },
+      problems: [
+        "modules.a.packages (y): names the {{fuzzer_label}} default a second time (modules.a already does)",
+      ],
+    },
+    {
+      reason: "a listed package placeholder no module backs is refused like a label's",
+      text: "files: []\nplaceholders: [biome_version]",
+      problems: ["placeholders: no module declares the default for {{biome_version}}"],
+    },
+  ])("$reason", ({ text, defaults, problems, pins }) => {
+    const result = placeholderDefaults(parseFilesConfig(text), pins);
     expect(result.problems).toEqual(problems);
     if (defaults !== undefined) expect(result.defaults).toEqual(defaults);
+  });
+});
+
+describe("packagePins", () => {
+  const PACKAGES = [
+    "placeholders: []",
+    "modules:",
+    "  bun:",
+    "    packages:",
+    "      - { name: '@biomejs/biome', action: biome, placeholder: biome_version }",
+    "      - { name: knip, action: knip }",
+    "      - { name: ranged, action: ranged }",
+    "      - { name: absent, action: absent }",
+    "      - { name: missing, action: missing, placeholder: owner }",
+    "      - { name: clock, action: clock, placeholder: year }",
+    "files: []",
+  ].join("\n");
+
+  // The action's manifest is the one value Dependabot moves; a range there, or no pin at all, would have the writer
+  // hold the fleet to nothing, so each is refused with the data file, never read as a version.
+  // A placeholder every run sets (`year`) is refused too: a pin landing there would render the version into a
+  // copyright line.
+  test("reads each exact pin from actions/<action>/package.json under the root; a range, an undeclared package, a missing manifest, or a placeholder no module may declare is a problem", () => {
+    const root = temp.dir("package-pins-");
+    writeTree(root, {
+      "actions/biome/package.json": '{ "dependencies": { "@biomejs/biome": "2.0.0" } }\n',
+      "actions/knip/package.json": '{ "dependencies": { "knip": "6.0.0" } }\n',
+      "actions/ranged/package.json": '{ "dependencies": { "ranged": "^1.0.0" } }\n',
+      "actions/absent/package.json": '{ "devDependencies": { "absent": "1.0.0" } }\n',
+      "actions/clock/package.json": '{ "dependencies": { "clock": "1.0.0" } }\n',
+    });
+    const expected: PackagePin[] = [
+      {
+        name: "@biomejs/biome",
+        action: "biome",
+        placeholder: "biome_version",
+        module: "bun",
+        version: "2.0.0",
+        source: "actions/biome/package.json",
+      },
+      {
+        name: "knip",
+        action: "knip",
+        module: "bun",
+        version: "6.0.0",
+        source: "actions/knip/package.json",
+      },
+    ];
+    expect(packagePins(parseFilesConfig(PACKAGES), root)).toEqual({
+      pins: expected,
+      problems: [
+        "modules.bun.packages[2]: actions/ranged/package.json must pin 'ranged' under dependencies to one exact version",
+        "modules.bun.packages[3]: actions/absent/package.json must pin 'absent' under dependencies to one exact version",
+        "modules.bun.packages[4]: placeholder 'owner' is not one a module declares",
+        "modules.bun.packages[4]: actions/missing/package.json must pin 'missing' under dependencies to one exact version",
+        "modules.bun.packages[5]: placeholder 'year' is not one a module declares",
+      ],
+    });
   });
 });
 

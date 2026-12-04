@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { FileClass } from "../../../../actions/plan/files_config.ts";
 import { codeSpan, fenced } from "../../shared/markdown_code.ts";
 import type { MirrorRow } from "./mirrors.ts";
+import type { PinRow } from "./pin_packages.ts";
 import type { RetireRow } from "./retire.ts";
 import type { Change } from "./write_managed.ts";
 
@@ -51,6 +52,13 @@ const mirrorRow = z.union([
   z.object({ ...mirrorEnds, outcome: z.literal("replaced"), detail: z.string() }),
 ]) satisfies z.ZodType<MirrorRow>;
 
+const pinRow = z.object({
+  path: z.string(),
+  package: z.string(),
+  version: z.string(),
+  change: z.enum(["updated", "unchanged"]),
+}) satisfies z.ZodType<PinRow>;
+
 const syncOutcome = z.object({
   build: z.string(),
   modules: z.array(z.string()),
@@ -61,6 +69,7 @@ const syncOutcome = z.object({
   retired: z.array(retireRow),
   notes: z.array(z.string()),
   mirrors: z.array(mirrorRow),
+  pins: z.array(pinRow),
 });
 
 export const syncReport = syncOutcome.extend({
@@ -108,6 +117,7 @@ export function buildReport(outcome: SyncOutcome): SyncReport {
 }
 
 export const REPLACED_HEADING = "### Replaced local edits";
+export const PINS_HEADING = "### Pinned packages";
 export const REVIEW_HEADING = "### Review";
 
 export const DIFF_LINE_CAP = 40;
@@ -209,6 +219,17 @@ export function renderReport(report: SyncReport): string {
       table(
         ["Source", "Target", "Outcome", "Detail"],
         report.mirrors.map((row) => [code(row.source), code(row.target), row.outcome, row.detail]),
+      ),
+    );
+  }
+  if (report.pins.length > 0) {
+    parts.push(
+      "",
+      PINS_HEADING,
+      "",
+      table(
+        ["Path", "Package", "Version", "Change"],
+        report.pins.map((row) => [code(row.path), code(row.package), row.version, row.change]),
       ),
     );
   }

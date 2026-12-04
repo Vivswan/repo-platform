@@ -64,12 +64,13 @@ A write (an issue, a comment, a label, a pull request) is read by its status too
 
 The deliver step takes the writer's output: a commit and a PR in the target, one commit onto a dispatched branch with no PR, nothing when the tree already matches the build, or one failure issue.
 
-- **What a delivery commits:** the manifest, the paths the writer's summary says it changed, the paths the rungs reported, and the registration on an `add_modules` run. Each is a literal pathspec (a `[` in a name is that character, not a class) forced past the target's own `.gitignore`. Nothing else is staged, and a path git cannot find fails the row.
+- **What a delivery commits:** the manifest, the paths the writer's summary says it changed, the `package.json` files it pinned a package in, the paths the rungs reported, and the registration on an `add_modules` run. Each is a literal pathspec (a `[` in a name is that character, not a class) forced past the target's own `.gitignore`. Nothing else is staged, and a path git cannot find fails the row.
+- **A pinned manifest's lockfiles** are refreshed first: `bun install --lockfile-only` under the delivery's own bun, in the nearest directory above the manifest holding a `bun.lock`, once per such directory, and every `bun.lock` from the manifest up to the root is committed with it, since bun resolves a workspace member under the root's lock ([package pins](writer.md#package-pins)).
 - **The commit** lands on `automation/repo-platform`, pushed with a lease. On a branch dispatch it lands on the dispatched branch instead ([syncing a branch](#syncing-a-branch)).
 - **The PR's body is the report.** Auto-merge is armed only when `hold` is false and the run's `manual` and `add_modules` inputs are both empty.
 - **A refresh** re-bases the PR onto the checkout's default branch, and a fork's PR from a same-named branch is never taken for the sync's.
 - **A tree that already matches the build** closes any open sync PR as obsolete: disarmed, closed with a one-line comment, its branch deleted.
-- **A failed checkout, writer, or push** files or refreshes one `[repo-platform] sync failed` issue in the target with the log tails.
+- **A failed checkout, writer, lockfile refresh, or push** files or refreshes one `[repo-platform] sync failed` issue in the target with the log tails.
 - **No recovery mode:** a broken target is re-synced by re-running the workflow, and the writer replaces platform files whole.
 - **Every line** goes to `$RUNNER_TEMP/deliver.log`.
 

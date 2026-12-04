@@ -27,6 +27,14 @@ Biome merges `extends` left to right and applies the extending file last. Measur
 - **A repository that already has a `biome.json`:** the sync replaces it and reports the diff under Replaced local edits; its content moves into `biome.local.jsonc` the same way.
 - **The `knip` step's verdict, locally:** the fleet runs the knip version pinned in [the action's manifest](../../actions/knip/package.json), as `knip --treat-config-hints-as-errors` ([the action](../../actions/knip/action.yml)), under bun, so a stale `ignore` entry fails the step. A repository's own `knip` script runs the same flag on the same version (`bun node_modules/.bin/knip` for the same runtime); another version, or no flag, can pass locally and fail the step.
 
+## The biome and knip versions
+
+The gate's versions are the fleet's, and the sync holds a repository to them ([the tool pins](../toolchains.md#the-tool-pins)). What the repository does:
+
+- **Declare the package once, at any version,** under `dependencies` or `devDependencies`, and never bump it: the sync holds it from there.
+- **Declare nothing** and nothing is written: the gate still runs the action's copy.
+- **After a sync PR merges,** `bun install` locally picks up the version the lock now names.
+
 ## The member-shape rules
 
 The [action's description](../../actions/check-member-shape/action.yml) states the rules and the bypass. What it cannot say: `.astro` frontmatter is outside the check today.

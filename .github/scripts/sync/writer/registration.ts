@@ -30,6 +30,7 @@ export const PLACEHOLDER_SOURCE: Record<PlaceholderName, string> = {
   site_label: "labels.site (or the site module's tracking_label default)",
   site_label_color: "the site module's tracking_label color",
   site_label_description: "the site module's tracking_label description",
+  biome_version: "the biome action's package.json (modules.bun.packages in files.yml)",
 };
 
 export interface RepositorySlug {

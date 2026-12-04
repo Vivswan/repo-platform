@@ -26,6 +26,7 @@ import {
   stageWritten,
   tail,
 } from "./deliver.ts";
+import { refreshLockfiles } from "./lockfiles.ts";
 import { readMigrated } from "./migrate.ts";
 import { syncReport } from "./writer/report.ts";
 
@@ -36,7 +37,11 @@ const COMMENT_MARKER = `<!-- ${PLATFORM_NAME} sync-branch -->`;
 const WORKFLOWS_DIR = ".github/workflows/";
 
 type Outcome =
-  | { kind: "failed"; what: "a migration rung" | "the writer"; log: string }
+  | {
+      kind: "failed";
+      what: "a migration rung" | "the writer" | "the lockfile refresh";
+      log: string;
+    }
   | { kind: "held"; report: string }
   | { kind: "workflow files"; paths: string[]; report: string }
   | { kind: "unchanged"; tipIsOurs: boolean }
@@ -204,9 +209,20 @@ class BranchDelivery {
     ]) {
       this.must(argv, `${argv.slice(3).join(" ")} failed in the branch checkout`);
     }
+    // The refresh's own words reach the comment: a registry refusal is the repository's to act on, not the operator's.
+    let refreshLog = "";
+    const refreshed = refreshLockfiles(summary, "target", (argv) => {
+      const call = this.run(argv);
+      refreshLog = call.stderr;
+      return call;
+    });
+    if ("failed" in refreshed) {
+      await this.comment({ kind: "failed", what: "the lockfile refresh", log: refreshLog });
+      fail(`refreshing ${refreshed.failed} failed; its log is in the pull request comment`);
+    }
     const changed = stageWritten(
       summary,
-      readMigrated(this.runnerTemp),
+      [...readMigrated(this.runnerTemp), ...refreshed.locks],
       (...args) => this.git(...args),
       (argv, reason) => this.must(argv, reason),
     );

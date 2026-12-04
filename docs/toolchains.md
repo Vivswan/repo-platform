@@ -11,15 +11,19 @@ One version per toolchain, fleet-wide, spelled once: a version dotfile under `fi
 
 bun is the one pinned toolchain: [files/bun/.bun-version](../files/bun/.bun-version), read by the fleet's synced `.bun-version`, this repository's workflows, every composite action's bun-setup step, and `@types/bun` in every package declaring it. uv floats on its setup action's default, and the rust blocks' setup action installs the toolchain the repository's `rust-toolchain.toml` names (stable when there is none), so rust version selection stays repository-owned.
 
-- **Dependabot's version bumps arrive grouped:** one PR per ecosystem each monthly cycle, for the actions and for each selected toolchain's packages, so one bump that breaks the checks holds its whole group's PR. A security update is outside the groups and stays a PR of its own.
+- **Dependabot's version bumps arrive grouped:** one PR per update block each monthly cycle (the actions, each selected toolchain's packages, and in this repository the root's bun packages apart from the actions'), so one bump that breaks the checks holds its whole group's PR. A security update is outside the groups and stays a PR of its own.
 - **Dependabot's bun PRs** install with the lockfile Dependabot wrote; a PR whose frozen install fails is fixed by hand, or by re-running Dependabot on it.
 - **A known limitation, accepted:** Dependabot's bun runner reads `bun.lock` lockfileVersion 1 only, while the bun the fleet pins writes version 2 ([dependabot-core#15848](https://github.com/dependabot/dependabot-core/issues/15848)), so a Dependabot bun PR that cannot be rebased is closed and the bump made by hand.
 
-## The biome pin
+## The tool pins
 
-biome is a tool pin, not a toolchain pin: one version spelled in the action's package.json, the root package.json, and the floor's `$schema`, held equal by a test, so a bump edits all three in one PR.
+biome and knip are tool pins, not toolchain pins: one version each, spelled in the gate action's `package.json` alone ([actions/biome](../actions/biome/package.json), [actions/knip](../actions/knip/package.json)), which Dependabot moves. Everything else derives from it at sync time, so no repository, this one included, bumps either by hand ([what a repository does](modules/typescript.md#the-biome-and-knip-versions)):
 
-The gate's biome is always the action's. A repository's own fixer, run by its [autofix hook](modules/autofix.md), is the version its lockfile holds.
+- **The floor's `$schema`** renders the biome pin into the managed `biome.json`.
+- **Every `package.json` that declares the package** is held to the pin, exact, by the writer (`modules.bun.packages` in [files.yml](../files.yml), its grammar in [platform/sync/files.md](platform/sync/files.md#module-data)), and the delivery refreshes the `bun.lock` beside it in the same sync commit ([what a delivery commits](platform/sync/operator.md#delivering-a-row)).
+- **The fleet's Dependabot ignores both packages,** and this repository's root manifest is a consumer like any other: its own bun block ignores the one it declares (biome), and the self-sync after an action bump writes the root copies.
+
+The gate's biome is always the action's. A repository's own fixer, run by its [autofix hook](modules/autofix.md), is the version its lockfile holds, which is the pin once the sync has run.
 
 The fleet's yamllint, semgrep, zizmor, typos, and lychee steps are not module pins: each action's own `pyproject.toml` names the tool's exact version, its `uv.lock` holds that tool and every package under it by hash, and Dependabot bumps the two together.
 

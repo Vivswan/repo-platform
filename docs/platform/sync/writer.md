@@ -77,6 +77,16 @@ Beyond the outcomes:
 
 A live rung sits in `migrations/`, its header its transition; the retired ones are in git history.
 
+## Package pins
+
+After the entries, the writer holds the target's own copies of the packages the selected modules declare (`packages` in [the file list](files.md#module-data)) at the version each action pins, so the gate's tool and the repository's never part ([toolchains.md](../../toolchains.md#the-tool-pins)).
+
+- **Every `package.json` outside `node_modules` and `.git`** that declares the package under `dependencies` or `devDependencies` is edited in place to the exact version, its layout kept; one that declares it nowhere is never touched, and the key is never added.
+- **The report's Pinned packages section** has one row per manifest and package found, `updated` or `unchanged`; an update moves the judged commit like any write. No manifest record: the validator reproduces the pin by running the writer, as it does every write.
+- **A mention under another key** (an override, a peer range) is not the gate's copy and is left as written.
+- **When the target is this repository,** a pin's own source (`actions/<action>/package.json`) is not read: the validator at an older recorded commit would otherwise write that commit's pin back over a bump of the action's manifest. Every other target's manifests are all consumers.
+- **The lockfile is the delivery's:** a resolve reaches the registry, and the writer runs offline wherever it is judged, so [the delivery](operator.md#delivering-a-row) refreshes each updated manifest's nearest `bun.lock` and stages it beside the manifest.
+
 ## The report
 
 The report's sections, each row's vocabulary, and every Registration note's text are the sync-pr skill's ([Read the report](https://github.com/Vivswan/repo-platform/blob/main/skills/repo-platform-sync-pr/SKILL.md#read-the-report)).
@@ -98,6 +108,7 @@ The report's sections, each row's vocabulary, and every Registration note's text
 | How is `.github/settings.yml` rendered?                           | [sync/writer/settings_entry.ts](../../../.github/scripts/sync/writer/settings_entry.ts) over [settings_layers.ts](../../../.github/scripts/sync/writer/settings_layers.ts), which folds with the github-settings-as-code library ([settings.md](../../settings.md))                                                                                      |
 | When does a file the platform stopped writing leave?              | [sync/writer/retire.ts](../../../.github/scripts/sync/writer/retire.ts)                                                                                                                                                                                                                                                                                  |
 | What does the manifest record?                                    | [sync/writer/manifest.ts](../../../.github/scripts/sync/writer/manifest.ts)                                                                                                                                                                                                                                                                              |
+| How is a package held at the gate's version?                      | [sync/writer/pin_packages.ts](../../../.github/scripts/sync/writer/pin_packages.ts); the pins are read from the actions' manifests by `packagePins` in [sync/writer/files_config.ts](../../../.github/scripts/sync/writer/files_config.ts), and the lockfile refresh is [sync/lockfiles.ts](../../../.github/scripts/sync/lockfiles.ts)                  |
 | What holds a PR for review?                                       | `holdReasons` in [sync/writer/report.ts](../../../.github/scripts/sync/writer/report.ts)                                                                                                                                                                                                                                                                 |
 | How does a dispatch add a module to a registration?               | `withModules` in [sync/add_modules.ts](../../../.github/scripts/sync/add_modules.ts) ([the operator's "Adding modules"](operator.md#adding-modules))                                                                                                                                                                                                     |
 | The whole run, as a CLI                                           | [sync/writer/sync.ts](../../../.github/scripts/sync/writer/sync.ts)                                                                                                                                                                                                                                                                                      |

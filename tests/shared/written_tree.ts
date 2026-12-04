@@ -24,6 +24,9 @@ export const SIBLING_PATH = "docs/x.md";
 /** The one path the fixture rung edits and reports. */
 export const MIGRATED_PATH = "notes.md";
 
+/** The manifest the writer pinned a package in; no bun.lock sits beside it, so the delivery has no lock to refresh. */
+export const PINNED_PATH = "package.json";
+
 /** What the sync commit changes against the checkout, exactly. */
 export const WRITTEN_DIFF = [
   IGNORED_PATH,
@@ -32,6 +35,7 @@ export const WRITTEN_DIFF = [
   "CLAUDE.md",
   MIGRATED_PATH,
   "old.yml",
+  PINNED_PATH,
 ].sort();
 
 /** A path neither on disk nor tracked, for a summary row git cannot stage. */
@@ -47,7 +51,7 @@ function write(root: string, path: string, text: string): void {
 
 /** `root/target` is the checkout and `root/temp` is RUNNER_TEMP, as both delivery tests lay them out. One row per
  *  shape the delivery stages (a created ignored file, a bracketed file, a retired file, a mirror link, a rung's
- *  edit) and three it must not: an unchanged file, a released record whose file is gone (git could not stage it),
+ *  edit, a pinned manifest) and three it must not: an unchanged file, a released record whose file is gone (git could not stage it),
  *  and the sibling the bracketed path's glob form matches, edited on disk and reported by nothing. The report is
  *  built as the writer builds it, so `hold` follows the rows. */
 export function writtenTree(root: string, build: string): SyncReport {
@@ -60,6 +64,7 @@ export function writtenTree(root: string, build: string): SyncReport {
   write(target, "README.md", "# Readme\n");
   write(target, SIBLING_PATH, "x\n");
   write(target, MIGRATED_PATH, "before\n");
+  write(target, PINNED_PATH, '{ "devDependencies": { "knip": "1.0.0" } }\n');
   fixtureGit(target, ["add", "--all"]);
   fixtureGit(target, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base"]);
 
@@ -85,6 +90,7 @@ export function writtenTree(root: string, build: string): SyncReport {
   write(target, SIBLING_PATH, "edited by nothing the report names\n");
   rmSync(join(target, "old.yml"));
   symlinkSync("AGENTS.md", join(target, "CLAUDE.md"));
+  write(target, PINNED_PATH, '{ "devDependencies": { "knip": "6.0.0" } }\n');
   return buildReport({
     build,
     modules: [],
@@ -102,6 +108,7 @@ export function writtenTree(root: string, build: string): SyncReport {
     ],
     notes: [],
     mirrors: [{ source: "AGENTS.md", target: "CLAUDE.md", outcome: "written", detail: "" }],
+    pins: [{ path: PINNED_PATH, package: "knip", version: "6.0.0", change: "updated" }],
   });
 }
 
@@ -117,6 +124,7 @@ export function quietReport(build: string, hold: boolean): SyncReport {
     retired: [],
     notes: [],
     mirrors: [],
+    pins: [],
   });
 }
 

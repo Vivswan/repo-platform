@@ -22,9 +22,10 @@ updates:
       prefix: "ci"
       include: "scope"
 
+  # Two bun blocks: the actions' manifests hold the fleet's tool pins, which Dependabot moves, and the root manifest
+  # follows them by self-sync like every fleet repository's (docs/toolchains.md), so the root ignores what the sync holds.
   - package-ecosystem: "bun"
     directories:
-      - "/"
       - "/actions/**/*"
     # One PR per cycle for all bun bumps, not one PR per package.
     groups:
@@ -33,6 +34,22 @@ updates:
     # @types/bun is published per bun release and rides the runtime pin exactly: the refresh-upstream workflow bumps it with files/bun/.bun-version.
     ignore:
       - dependency-name: "@types/bun"
+    schedule:
+      interval: "monthly"
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "build"
+      include: "scope"
+
+  - package-ecosystem: "bun"
+    directory: "/"
+    groups:
+      bun-root:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "@types/bun"
+      - dependency-name: "@biomejs/biome"
     schedule:
       interval: "monthly"
     cooldown:

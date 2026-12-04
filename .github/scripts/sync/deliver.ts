@@ -34,6 +34,7 @@ import { parseJsonWithThrow } from "../shared/json.ts";
 import { fenced } from "../shared/markdown_code.ts";
 import { capture, redactText } from "../shared/proc.ts";
 import { tokenUrl } from "../shared/token_url.ts";
+import { refreshLockfiles } from "./lockfiles.ts";
 import { readMigrated } from "./migrate.ts";
 import { type DeliveryVerdict, VERDICT_FILE } from "./verdict.ts";
 import { REPLACED_HEADING, REVIEW_HEADING, type SyncReport, syncReport } from "./writer/report.ts";
@@ -254,20 +255,22 @@ export function branchSummary(input: {
 
 /** By name and forced: a path the target's own .gitignore covers must reach the commit whose manifest names it
  *  (`git add --all` skipped it and shipped the manifest entry without the file). Literal, so a path spelling `[`, `*`
- *  or `?` stages itself alone. Renames off, so a retired path is listed as its own deletion. `before` holds the paths
- *  the steps ahead of the writer wrote: the rungs', and the registration on an add_modules run. */
+ *  or `?` stages itself alone. Renames off, so a retired path is listed as its own deletion. `beside` holds the paths
+ *  this run changed outside the writer: the rungs', the registration on an add_modules run, and the lockfiles the
+ *  pin refresh rewrote. */
 export function stageWritten(
   summary: SyncReport,
-  before: string[],
+  beside: string[],
   git: (...args: string[]) => string[],
   must: (argv: string[], reason: string) => string,
 ): string[] {
   const changed = [
     MANIFEST_NAME,
-    ...before,
+    ...beside,
     ...summary.written
       .filter((row) => row.change !== "unchanged" && row.change !== "held")
       .map((row) => row.path),
+    ...summary.pins.filter((row) => row.change === "updated").map((row) => row.path),
     ...summary.retired
       .filter((row) => row.outcome === "deleted" || row.outcome === "region removed")
       .map((row) => row.path),
@@ -618,9 +621,19 @@ class Delivery {
     ]) {
       this.must(argv, `${commandLabel(argv)} failed in the target`);
     }
+    const refreshed = refreshLockfiles(summary, this.targetDir, (argv, label) =>
+      this.run(argv, label),
+    );
+    if ("failed" in refreshed) {
+      failDelivery(`refreshing ${refreshed.failed} after the package pins failed`);
+    }
     const staged = stageWritten(
       summary,
-      [...readMigrated(this.runnerTemp), ...(this.addModules === "" ? [] : [REGISTRATION_PATH])],
+      [
+        ...readMigrated(this.runnerTemp),
+        ...(this.addModules === "" ? [] : [REGISTRATION_PATH]),
+        ...refreshed.locks,
+      ],
       (...args) => this.git(...args),
       (argv, reason) => this.must(argv, reason),
     );

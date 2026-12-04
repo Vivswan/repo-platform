@@ -5,6 +5,10 @@
     groups:
       bun:
         patterns: ["*"]
+    # The sync holds both at the fleet gate's version (docs/modules/typescript.md), so a bump here alone cannot land.
+    ignore:
+      - dependency-name: "@biomejs/biome"
+      - dependency-name: "knip"
     schedule:
       interval: "monthly"
     cooldown:
