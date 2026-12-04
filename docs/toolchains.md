@@ -17,7 +17,7 @@ bun is the one pinned toolchain: [files/bun/.bun-version](../files/bun/.bun-vers
 
 ## The biome pin
 
-biome is a tool pin, not a toolchain pin: one version spelled in the action's package.json, the root package.json, and the floor's `$schema`, held equal by a test, so a bump edits all three in one PR.
+biome is a tool pin, not a toolchain pin: one version spelled in the action's package.json and the root package.json, held equal by a test and bumped together by Dependabot's bun group. The floor carries no `$schema` line: biome never reads it, and a version literal there is one more copy to move.
 
 The gate's biome is always the action's. A repository's own fixer, run by its [autofix hook](modules/autofix.md), is the version its lockfile holds.
 

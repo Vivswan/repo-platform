@@ -1,6 +1,7 @@
 // The bun module ships the TypeScript lint floor as a managed biome.json over a repo-owned biome.local.jsonc starter.
 // What would drift silently: an entry gone or misclassed in files.yml (the fleet keeps an old floor, green), a biome
-// version moving in one of its homes (the gate's biome and the formatter's disagree, green).
+// version moving in one of its homes (the gate's biome and the formatter's disagree, green), or a `$schema` line
+// returning to the floor (a version literal the sync would carry to every repository, and that each would then pin to).
 //
 // The root copy is not pinned here: this repository syncs itself after a merge, so a PR that changes the shipped file
 // stays green until that sync writes the root. The writer runs over the real files.yml with every upstream file a stub.
@@ -125,18 +126,14 @@ describe("one biome version", () => {
         Record<string, string>
       >
     )[field]["@biomejs/biome"];
-  const schemaVersion = (text: string): string | undefined =>
-    /^https:\/\/biomejs\.dev\/schemas\/(.+)\/schema\.json$/.exec(
-      (JSON.parse(text) as { $schema: string }).$schema,
-    )?.[1];
 
-  // The root biome.json's $schema is not compared: a managed root copy follows the shipped file by self-sync.
-  test("the action's dependency, the root devDependency, and the shipped $schema URL name one version", () => {
+  // Biome never reads `$schema`; the line is editor-only, and its version literal cost a hand commit on every bump.
+  test("the action's dependency and the root devDependency name one version, and the shipped floor names none", () => {
     const pinned = dependency("actions/biome/package.json", "dependencies");
     expect(pinned).toMatch(/^\d+\.\d+\.\d+$/);
     expect({
       root: dependency("package.json", "devDependencies"),
-      shippedSchema: schemaVersion(SHIPPED_FLOOR),
-    }).toEqual({ root: pinned, shippedSchema: pinned });
+      schemaLine: "$schema" in (JSON.parse(SHIPPED_FLOOR) as object),
+    }).toEqual({ root: pinned, schemaLine: false });
   });
 });
