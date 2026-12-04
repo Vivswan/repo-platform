@@ -30,8 +30,6 @@ const PINS: PackagePin[] = [
   },
 ];
 
-/** A root manifest in the layout bun writes, a tab-indented nested one, one with a comment and a trailing comma, one
- *  whose key is spelled with a JSON escape, and one behind a byte order mark: bun installs from every one of them. */
 const ROOT =
   '{\n  "name": "demo",\n  "devDependencies": {\n    "@biomejs/biome": "0.0.0",\n    "knip": "^1.0.0"\n  }\n}\n';
 const NESTED = '{\n\t"dependencies": { "knip":"4.0.0" }\n}\n';
@@ -52,6 +50,8 @@ function tree(files: Record<string, string>): string {
 const read = (target: string, rel: string) => readFileSync(join(target, rel), "utf-8");
 
 describe("pinPackages", () => {
+  // The manifests: the layout bun writes, a tab-indented nested one, one with a comment and a trailing comma, one
+  // whose key is spelled with a JSON escape, and one behind a byte order mark; bun installs from every one of them.
   // The exempt path: the platform names its pins' own sources there when it syncs itself, so a validator run at an
   // older recorded commit does not write that commit's pin back over a Dependabot bump of the action's manifest.
   test("rewrites only the declared values, in place; a manifest without the key, one under node_modules, one that is not JSON, and an exempt path are untouched", () => {

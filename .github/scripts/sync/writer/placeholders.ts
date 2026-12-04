@@ -1,7 +1,6 @@
 // Substitution runs on source files only, never on content read from a target repository.
 
-/** The names every run has a value for: the registration, the repository slug, the clock, and the writer's flag set
- *  them (registration.ts). Every other name is a module's to declare in files.yml before a source may use it. */
+/** Set by every run from the registration, slug, clock, and flag; the rest a module declares in files.yml. */
 export const ALWAYS_DERIVED = [
   "project_name",
   "project_slug",
@@ -13,6 +12,7 @@ export const ALWAYS_DERIVED = [
   "private",
 ] as const;
 
+/** Every name a source may spell between double braces (registration.ts says where each value comes from). */
 export const PLACEHOLDER_NAMES = [
   ...ALWAYS_DERIVED,
   "fuzzer_label",

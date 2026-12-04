@@ -25,12 +25,8 @@ const FILES_TREE = join(REPO_ROOT, "files");
 const SHIPPED_FLOOR = readFileSync(join(FILES_TREE, "bun/biome.json"), "utf-8");
 const SHIPPED_LOCAL = readFileSync(join(FILES_TREE, "bun/biome.local.jsonc"), "utf-8");
 const LOCAL_EDIT = '// edited by the repository\n{ "formatter": { "lineWidth": 100 } }\n';
-
-/** A repository's own copies of both tools, at versions the gate never ran. */
 const STALE_MANIFEST =
   '{\n  "name": "demo",\n  "devDependencies": {\n    "@biomejs/biome": "0.0.0",\n    "knip": "0.0.0"\n  }\n}\n';
-
-/** The one value each pin derives from: the action's dependency. */
 const actionPin = (action: string, name: string): string =>
   (
     JSON.parse(readFileSync(join(REPO_ROOT, `actions/${action}/package.json`), "utf-8")) as {
@@ -49,6 +45,7 @@ beforeAll(async () => {
 });
 afterAll(() => upstream.stop());
 
+/** A registered checkout whose own copies of both tools sit at versions the gate never ran. */
 function registered(label: string, modules: string[]): string {
   const target = temp.dir(`biome-floor-${label}-`);
   writeFileSync(

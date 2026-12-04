@@ -12,8 +12,7 @@ import type { PackagePin } from "./files_config.ts";
 /** Installed packages carry manifests of their own, and .git is not the tree. */
 const UNWALKED = new Set(["node_modules", ".git"]);
 
-/** The fields a pin holds; a package named anywhere else in a manifest (an override, a peer range) is not one the
- *  gate runs, and is left as written. */
+/** The fields a pin holds; a package named anywhere else (an override, a peer range) is not the gate's copy. */
 const FIELDS = ["dependencies", "devDependencies"] as const;
 
 type Field = (typeof FIELDS)[number];
