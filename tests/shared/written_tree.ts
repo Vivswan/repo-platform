@@ -4,6 +4,7 @@
 
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { writePathList } from "../../.github/scripts/sync/path_list.ts";
 import { buildReport, type SyncReport } from "../../.github/scripts/sync/writer/report.ts";
 import { MANIFEST_NAME } from "../../actions/shared/platform.ts";
 import { boundedSpawnSync } from "./bounded_spawn";
@@ -24,6 +25,9 @@ export const SIBLING_PATH = "docs/x.md";
 /** The one path the fixture rung edits and reports. */
 export const MIGRATED_PATH = "notes.md";
 
+/** The one path the fixture's after-sync command edits and reports. */
+export const AFTER_SYNC_PATH = "pins.md";
+
 /** What the sync commit changes against the checkout, exactly. */
 export const WRITTEN_DIFF = [
   IGNORED_PATH,
@@ -31,6 +35,7 @@ export const WRITTEN_DIFF = [
   BRACKETED_PATH,
   "CLAUDE.md",
   MIGRATED_PATH,
+  AFTER_SYNC_PATH,
   "old.yml",
 ].sort();
 
@@ -47,7 +52,7 @@ function write(root: string, path: string, text: string): void {
 
 /** `root/target` is the checkout and `root/temp` is RUNNER_TEMP, as both delivery tests lay them out. One row per
  *  shape the delivery stages (a created ignored file, a bracketed file, a retired file, a mirror link, a rung's
- *  edit) and three it must not: an unchanged file, a released record whose file is gone (git could not stage it),
+ *  edit, an after-sync command's edit) and three it must not: an unchanged file, a released record whose file is gone (git could not stage it),
  *  and the sibling the bracketed path's glob form matches, edited on disk and reported by nothing. The report is
  *  built as the writer builds it, so `hold` follows the rows. */
 export function writtenTree(root: string, build: string): SyncReport {
@@ -60,6 +65,7 @@ export function writtenTree(root: string, build: string): SyncReport {
   write(target, "README.md", "# Readme\n");
   write(target, SIBLING_PATH, "x\n");
   write(target, MIGRATED_PATH, "before\n");
+  write(target, AFTER_SYNC_PATH, "before\n");
   fixtureGit(target, ["add", "--all"]);
   fixtureGit(target, ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "base"]);
 
@@ -78,6 +84,8 @@ export function writtenTree(root: string, build: string): SyncReport {
     env: { ...fixtureGitEnv(), RUNNER_TEMP: join(root, "temp") },
   });
   if (migrate.exitCode !== 0) throw new Error(`migrate.ts failed: ${migrate.stderr}`);
+  write(target, AFTER_SYNC_PATH, "after\n");
+  writePathList(join(root, "temp", "after-sync.txt"), [AFTER_SYNC_PATH]);
 
   write(target, IGNORED_PATH, "1.2.3\n");
   write(target, MANIFEST_NAME, `{"${IGNORED_PATH}": {"class": "managed"}}\n`);

@@ -33,6 +33,8 @@ The fleet's ruff step is not a module pin either: the version is spelled inline 
 
 - **Version-file inputs:** managed workflows and the repo-owned starters as first written pass the matching version-file input (`bun-version-file: .bun-version`).
 
+- **The copies a repository keeps** (`@types/bun` and its lockfile, a devcontainer feature's version) move by the repository's own command, declared as `after_sync` in its registration and run by every sync after the pin is written ([the after-sync command](platform/sync/operator.md#the-after-sync-command)), so the sync PR arrives with the copies moved.
+
 - **The site hook:** the [site module's](modules/site.md) build hook is the repository's own composite action, so it installs whatever toolchain its steps name (the seeded example reads `.bun-version`); the fleet's docs build runs under the fleet's own bun, never the repository's pin.
 
 ## How the composite actions pin bun

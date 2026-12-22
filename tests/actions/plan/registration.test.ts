@@ -41,6 +41,7 @@ describe("parseRegistration", () => {
       "  - source: LICENSE.md",
       "    kind: symlink",
       "    targets: [skills/*/LICENSE.md]",
+      "after_sync: bun run toolchain:follow",
     ].join("\n");
     expect(parseRegistration(text)).toEqual({
       registration: {
@@ -65,6 +66,7 @@ describe("parseRegistration", () => {
           { source: "AGENTS.md", targets: ["CLAUDE.md"], kind: "copy" },
           { source: "LICENSE.md", targets: ["skills/*/LICENSE.md"], kind: "symlink" },
         ],
+        after_sync: "bun run toolchain:follow",
       },
     });
   });
@@ -94,6 +96,27 @@ describe("parseRegistration", () => {
       reason: "an unknown top-level key",
       text: `modules: []\n${PROJECT}extra: 1\n`,
       outcome: { error: `${FILE}: (top level): Unrecognized key: "extra"` },
+    },
+    {
+      reason: "an after-sync command with a shell character",
+      text: `modules: []\n${PROJECT}after_sync: bun run follow; rm -rf /\n`,
+      outcome: {
+        error: `${FILE}: after_sync: must be plain argv words separated by single spaces: the sync runs it without a shell, so no quotes, backslashes, $, backticks, |&;<>(), or control characters`,
+      },
+    },
+    {
+      reason: "an after-sync command with two spaces between words",
+      text: `modules: []\n${PROJECT}after_sync: bun  run follow\n`,
+      outcome: {
+        error: `${FILE}: after_sync: must be plain argv words separated by single spaces: the sync runs it without a shell, so no quotes, backslashes, $, backticks, |&;<>(), or control characters`,
+      },
+    },
+    {
+      reason: "an after-sync command with a control character",
+      text: `modules: []\n${PROJECT}after_sync: "bun run\\u001bfollow"\n`,
+      outcome: {
+        error: `${FILE}: after_sync: must be plain argv words separated by single spaces: the sync runs it without a shell, so no quotes, backslashes, $, backticks, |&;<>(), or control characters`,
+      },
     },
     {
       reason: "an unknown nested key",

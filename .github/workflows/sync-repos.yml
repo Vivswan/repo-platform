@@ -229,6 +229,17 @@ jobs:
           --build "$BUILD" --repository "$TARGET" --private "$TARGET_PRIVATE"
           --summary "$RUNNER_TEMP/summary.json" > "$RUNNER_TEMP/sync.log" 2>&1
 
+      # The target's own after-sync command, its registration's `after_sync`, in the target once the writer has
+      # written (docs/platform/sync/operator.md, "The after-sync command"): the paths it reports are staged with
+      # the writer's, its section ends the report. The checkout's runner, like the delivery: it writes nothing of the
+      # tree itself, so it moves with the operator, not the build. No secret of its own reaches this step, and the
+      # operator's clone carries none.
+      - name: Run the target's after-sync command
+        id: after_sync
+        if: steps.write.outcome == 'success'
+        continue-on-error: true
+        run: bun .github/scripts/sync/after_sync.ts target >> "$RUNNER_TEMP/sync.log" 2>&1
+
       - name: Deliver to the target
         if: always() && env.TARGET != ''
         env:
@@ -240,6 +251,7 @@ jobs:
           ADD_MODULES: ${{ needs.plan.outputs.add_modules }}
           CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
           WRITER_OUTCOME: ${{ steps.write.outcome }}
+          AFTER_SYNC_OUTCOME: ${{ steps.after_sync.outcome }}
         run: bun .github/scripts/sync/deliver.ts > "$RUNNER_TEMP/deliver-stdio.log" 2>&1
 
       - name: Print the verdict

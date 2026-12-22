@@ -23,7 +23,8 @@ jobs:
   sync:
     if: github.event.label.name == 'repo-platform:sync' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ${{ github.event.repository.private && vars.CI_RUNS_ON || 'ubuntu-latest' }}
-    timeout-minutes: 10
+    # Above the after-sync command's own 10-minute bound (after_sync.ts) plus the checkouts, the install, and the push.
+    timeout-minutes: 25
     # One run per pull request at a time: a second label while one runs waits its turn. On the job, not the workflow,
     # so a run another label skips never takes the pending slot from a queued sync.
     concurrency:
@@ -75,6 +76,15 @@ jobs:
           --build "$BUILD" --repository "$GITHUB_REPOSITORY" --private "$PRIVATE"
           --summary "$RUNNER_TEMP/summary.json" > "$RUNNER_TEMP/sync.log" 2>&1
 
+      # The repository's own after-sync command, its registration's `after_sync`, in the branch checkout once the
+      # writer has written: the paths it reports are staged with the writer's. No secret of its own reaches this
+      # step; the checkout carries the repository token, as every step of this workflow does.
+      - name: Run the after-sync command over the branch
+        id: after_sync
+        if: steps.write.outcome == 'success'
+        continue-on-error: true
+        run: bun build/.github/scripts/sync/after_sync.ts target >> "$RUNNER_TEMP/sync.log" 2>&1
+
       - name: Deliver onto the branch
         env:
           GH_TOKEN: ${{ github.token }}
@@ -83,4 +93,5 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           MIGRATE_OUTCOME: ${{ steps.migrate.outcome }}
           WRITER_OUTCOME: ${{ steps.write.outcome }}
+          AFTER_SYNC_OUTCOME: ${{ steps.after_sync.outcome }}
         run: bun build/.github/scripts/sync/deliver_branch.ts

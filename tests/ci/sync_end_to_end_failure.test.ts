@@ -102,6 +102,7 @@ describe("the sync row's failure path", () => {
         MANUAL: "false",
         CHECKOUT_OUTCOME: "success",
         WRITER_OUTCOME: "failure",
+        AFTER_SYNC_OUTCOME: "skipped",
       },
     });
     expect(deliver).toEqual({ exitCode: 0, stdout: "", stderr: "" });

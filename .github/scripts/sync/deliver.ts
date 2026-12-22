@@ -34,6 +34,7 @@ import { parseJsonWithThrow } from "../shared/json.ts";
 import { fenced } from "../shared/markdown_code.ts";
 import { capture, redactText } from "../shared/proc.ts";
 import { tokenUrl } from "../shared/token_url.ts";
+import { readAfterSync } from "./after_sync.ts";
 import { readMigrated } from "./migrate.ts";
 import { type DeliveryVerdict, VERDICT_FILE } from "./verdict.ts";
 import { REPLACED_HEADING, REVIEW_HEADING, type SyncReport, syncReport } from "./writer/report.ts";
@@ -254,17 +255,17 @@ export function branchSummary(input: {
 
 /** By name and forced: a path the target's own .gitignore covers must reach the commit whose manifest names it
  *  (`git add --all` skipped it and shipped the manifest entry without the file). Literal, so a path spelling `[`, `*`
- *  or `?` stages itself alone. Renames off, so a retired path is listed as its own deletion. `before` holds the paths
- *  the steps ahead of the writer wrote: the rungs', and the registration on an add_modules run. */
+ *  or `?` stages itself alone. Renames off, so a retired path is listed as its own deletion. `others` holds the paths
+ *  the other steps wrote: the rungs', the after-sync command's, and the registration on an add_modules run. */
 export function stageWritten(
   summary: SyncReport,
-  before: string[],
+  others: string[],
   git: (...args: string[]) => string[],
   must: (argv: string[], reason: string) => string,
 ): string[] {
   const changed = [
     MANIFEST_NAME,
-    ...before,
+    ...others,
     ...summary.written
       .filter((row) => row.change !== "unchanged" && row.change !== "held")
       .map((row) => row.path),
@@ -609,6 +610,9 @@ class Delivery {
   async deliver(): Promise<void> {
     if (env("CHECKOUT_OUTCOME") !== "success") failDelivery("the target checkout failed");
     if (env("WRITER_OUTCOME") !== "success") failDelivery("the writer exited with an error");
+    if (env("AFTER_SYNC_OUTCOME") !== "success") {
+      failDelivery("the after-sync command exited with an error");
+    }
     const summary = this.readSummary();
     const report = readFileSync(join(this.runnerTemp, SYNC_LOG), "utf-8");
 
@@ -620,7 +624,11 @@ class Delivery {
     }
     const staged = stageWritten(
       summary,
-      [...readMigrated(this.runnerTemp), ...(this.addModules === "" ? [] : [REGISTRATION_PATH])],
+      [
+        ...readMigrated(this.runnerTemp),
+        ...readAfterSync(this.runnerTemp),
+        ...(this.addModules === "" ? [] : [REGISTRATION_PATH]),
+      ],
       (...args) => this.git(...args),
       (argv, reason) => this.must(argv, reason),
     );

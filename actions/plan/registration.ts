@@ -146,6 +146,15 @@ function fixGlobProblem(value: string): string | null {
   return pathProblem(value.endsWith("/") ? value.slice(0, -1) : value);
 }
 
+/** Why `value` cannot be the after-sync command, or null: argv words separated by single spaces, none a shell's. */
+function commandProblem(value: string): string | null {
+  if (!/^[^\s"'`\\$|&;<>()\p{Cc}]+( [^\s"'`\\$|&;<>()\p{Cc}]+)*$/u.test(value)) {
+    return "must be plain argv words separated by single spaces: the sync runs it without a shell, so no quotes, backslashes, $, backticks, |&;<>(), or control characters";
+  }
+
+  return null;
+}
+
 /** A list of the autofix module, matched against repository paths by the autofix action. */
 const fixGlobs = z.array(judged(fixGlobProblem));
 
@@ -196,6 +205,9 @@ export const registrationSchema = z.strictObject(
     // written for it (docs/platform/sync/files.md, Selection).
     except: z.array(judged(pathProblem)).optional(),
     mirrors: mirrorsSchema.optional(),
+    // The repository's own command the sync runs in its checkout after writing; its stdout is the paths it wrote
+    // (docs/platform/sync/operator.md, "The after-sync command").
+    after_sync: judged(commandProblem).optional(),
   },
   MAPPING,
 );

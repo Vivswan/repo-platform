@@ -69,6 +69,7 @@ type Comment = { id: number; body: string; user: { login: string } };
 interface Options {
   migrate?: "success" | "failure";
   writer?: "success" | "failure" | "skipped";
+  afterSync?: "success" | "failure" | "skipped" | "";
   hold?: boolean;
   stub?: Record<string, string>;
   written?: (root: string) => SyncReport;
@@ -108,6 +109,7 @@ function run(options: Options = {}): Run {
   mkdirSync(target);
   mkdirSync(join(root, "build"));
   writeFileSync(join(runnerTemp, "migrated.txt"), "");
+  writeFileSync(join(runnerTemp, "after-sync.txt"), "");
   const summary = options.written?.(root) ?? quietReport(BUILD, options.hold ?? false);
   writeFileSync(join(runnerTemp, "summary.json"), JSON.stringify(summary));
   writeFileSync(join(runnerTemp, "sync.log"), REPORT);
@@ -136,6 +138,7 @@ function run(options: Options = {}): Run {
       GITHUB_RETRY_BASE_MS: "0",
       MIGRATE_OUTCOME: options.migrate ?? "success",
       WRITER_OUTCOME: options.writer ?? "success",
+      AFTER_SYNC_OUTCOME: options.afterSync ?? "success",
       STUB_COMMITTED: committed,
       GIT_CONFIG_GLOBAL: FIXTURE_GITCONFIG,
       ...(options.written === undefined ? {} : { STUB_REAL_GIT: REAL_GIT }),
@@ -195,6 +198,15 @@ describe("the branch delivery's outcomes", () => {
       pushAttempted: false,
       says: ["NOT pushed: the writer failed"],
       saysNot: ["a migration rung failed"],
+    },
+    {
+      reason: "a failed after-sync command: red, named as the command's",
+      options: { afterSync: "failure" },
+      exitCode: 1,
+      committed: false,
+      pushAttempted: false,
+      says: ["NOT pushed: the after-sync command failed"],
+      saysNot: ["the writer failed", "a migration rung failed"],
     },
     {
       reason: "a hold with an empty diff (a held link): red, the report, nothing pushed",
@@ -291,6 +303,18 @@ describe("the branch delivery's outcomes", () => {
   // The same tree the operator's delivery test drives: a path the branch's own .gitignore covers, a bracketed path
   // (itself, not the sibling its glob form matches), and a rung's reported edit reach the pushed commit; a summary
   // row git cannot find fails the run before any comment.
+  // A workflow behind the build passes no after-sync outcome (the empty string here); the delivery refuses before it
+  // touches anything, so the label stays for the retry once the workflow is current (operator.md, "Syncing a branch by label").
+  test("a workflow that passes no after-sync outcome fails before the label comes off, naming the variable", () => {
+    const result = run({ afterSync: "" });
+    expect(result.exitCode).toBe(2);
+    expect(`${result.stdout}${result.stderr}`).toContain("AFTER_SYNC_OUTCOME must be set");
+    expect(result.labelRemovalAsked).toBe(false);
+    expect(result.comment).toBeNull();
+    expect(result.committed).toBe(false);
+    expect(result.pushAttempted).toBe(false);
+  });
+
   test("over a real checkout, the ignored file, the bracketed file, and the rung's edit are in the pushed commit", () => {
     const result = run({ written: (root) => writtenTree(root, BUILD) });
     const commit = fixtureGit(result.target, ["rev-parse", "HEAD"]);

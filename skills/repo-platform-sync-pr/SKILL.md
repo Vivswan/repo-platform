@@ -53,6 +53,7 @@ Exactly one open sync PR should exist per repo; when none exists, or more than o
 | Registration notes   | one line per note: an unreadable manifest, a placeholder with no value, a manifest record at an unclean path, a stale record no entry declares, a mirror record no declaration reaches, or an `except` path no entry writes (the exact forms below) | Fix the registration. An unreadable manifest is rewritten by this sync; a managed file or region that differs from the incoming content reads as replaced in the same report. A dropped mirror record means that copy is the repository's own now                                              |
 | Mirrors              | one row per declared target: `written`, `current`, `replaced local edits` (its diff below), `replaced` with a detail naming what was removed                                                                                                        | `replaced local edits`: decide per diff like a managed file; `replaced`: a directory stood at the target or a file where a directory had to be, and the diff shows what went. A declaration the writer cannot honour never reaches the report: the sync fails instead (the failure path below) |
 | Review               | `Hold for review: yes` with one line per reason, or `no`                                                                                                                                                                                            | Every listed reason resolved before merging                                                                                                                                                                                                                                                    |
+| After sync           | present when the registration declares `after_sync`, after Review: the command and the paths it wrote, or `wrote nothing`                                                                                                                           | Each path is a repository-owned file the command moved (a lockfile, a version copy): read its diff as the repository's own change, and check it against the list in the diff step below                                                                                                        |
 
 The Written changes:
 
@@ -122,6 +123,7 @@ Every changed path must be one of:
 - a Written row whose change is not `unchanged`
 - a Retired row reading `deleted` or `region removed`
 - a Mirrors row reading `written`, `replaced local edits`, or `replaced` (a `replaced` row also explains the deleted paths under its target and the ancestor file its detail names)
+- a path the After sync section lists
 - `.github/repo-platform-manifest.json` (rewritten every sync, no row)
 
 Any other path with no row in the sync's own commit is a sync bug: do not merge, report it on Vivswan/repo-platform.

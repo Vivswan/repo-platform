@@ -111,6 +111,7 @@ interface Options {
   writer?: "success" | "failure" | "skipped";
   checkout?: "success" | "failure";
   checkoutLog?: string;
+  afterSync?: "success" | "failure" | "skipped";
   stub?: Record<string, string>;
   written?: (root: string) => SyncReport;
   summaryText?: string;
@@ -170,6 +171,7 @@ function run(options: Options = {}): Run {
   const target = join(root, "target");
   mkdirSync(target);
   writeFileSync(join(runnerTemp, "migrated.txt"), "");
+  writeFileSync(join(runnerTemp, "after-sync.txt"), "");
   const summary = options.written?.(root) ?? quietReport(BUILD, options.hold ?? false);
   writeFileSync(join(runnerTemp, "summary.json"), options.summaryText ?? JSON.stringify(summary));
   writeFileSync(join(runnerTemp, "sync.log"), REPORT);
@@ -212,6 +214,7 @@ function run(options: Options = {}): Run {
       ADD_MODULES: options.addModules ?? "",
       CHECKOUT_OUTCOME: options.checkout ?? "success",
       WRITER_OUTCOME: options.writer ?? "success",
+      AFTER_SYNC_OUTCOME: options.afterSync ?? "success",
       GIT_CONFIG_GLOBAL: FIXTURE_GITCONFIG,
       ...(options.written === undefined ? {} : { STUB_REAL_GIT: REAL_GIT }),
       ...(options.stub ?? {}),
@@ -647,6 +650,12 @@ describe("deliver.ts", () => {
       reason: "a failed writer",
       options: { writer: "failure" },
       says: ["the writer exited with an error", REPORT.trimEnd()],
+      gitAsked: true,
+    },
+    {
+      reason: "a failed after-sync command",
+      options: { afterSync: "failure" },
+      says: ["the after-sync command exited with an error", REPORT.trimEnd()],
       gitAsked: true,
     },
     {

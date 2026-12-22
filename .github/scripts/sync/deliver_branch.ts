@@ -17,6 +17,7 @@ import { parseJsonWith } from "../shared/json.ts";
 import { codeSpan, fenced } from "../shared/markdown_code.ts";
 import { capture, mustCapture } from "../shared/proc.ts";
 import { issueComment, stickyComment } from "../shared/sticky_comment.ts";
+import { readAfterSync } from "./after_sync.ts";
 import {
   boundedReport,
   DELIVERY_CALL_BOUND_MS,
@@ -35,8 +36,11 @@ const COMMENT_MARKER = `<!-- ${PLATFORM_NAME} sync-branch -->`;
 /** A repository-token push cannot carry a change under it; such a sync is reported in the comment instead. */
 const WORKFLOWS_DIR = ".github/workflows/";
 
+/** The steps whose failure the comment names, in the order the row runs them. */
+type FailedStep = "a migration rung" | "the writer" | "the after-sync command";
+
 type Outcome =
-  | { kind: "failed"; what: "a migration rung" | "the writer"; log: string }
+  | { kind: "failed"; what: FailedStep; log: string }
   | { kind: "held"; report: string }
   | { kind: "workflow files"; paths: string[]; report: string }
   | { kind: "unchanged"; tipIsOurs: boolean }
@@ -179,11 +183,17 @@ class BranchDelivery {
 
   /** The branch sync end to end; every outcome ends as the one comment on the pull request. */
   async deliver(): Promise<void> {
+    // In step order, read before anything is touched: a workflow that passes no outcome for a step (one behind the
+    // build) fails here with the label still on. The first step that did not succeed is the one the comment names.
+    const steps: [FailedStep, string][] = [
+      ["a migration rung", requireEnv("MIGRATE_OUTCOME")],
+      ["the writer", requireEnv("WRITER_OUTCOME")],
+      ["the after-sync command", requireEnv("AFTER_SYNC_OUTCOME")],
+    ];
     await this.removeLabel();
-    const migrate = requireEnv("MIGRATE_OUTCOME");
-    const writer = requireEnv("WRITER_OUTCOME");
-    if (migrate !== "success" || writer !== "success") {
-      const what = migrate === "success" ? "the writer" : "a migration rung";
+    const failed = steps.find(([, outcome]) => outcome !== "success");
+    if (failed !== undefined) {
+      const [what] = failed;
       await this.comment({ kind: "failed", what, log: tail(join(this.runnerTemp, SYNC_LOG)) });
       fail(`${what} failed; its log is in the pull request comment`);
     }
@@ -206,7 +216,7 @@ class BranchDelivery {
     }
     const changed = stageWritten(
       summary,
-      readMigrated(this.runnerTemp),
+      [...readMigrated(this.runnerTemp), ...readAfterSync(this.runnerTemp)],
       (...args) => this.git(...args),
       (argv, reason) => this.must(argv, reason),
     );

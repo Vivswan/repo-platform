@@ -11,7 +11,7 @@ This page is the operator's contract: the run that writes every managed reposito
 - **It wakes** on the Tuesday cron (the weekly heal), on a dispatch, or as the called leg of a merge's post-green run ([all-green.md](../../all-green.md#after-the-gate)).
 - **The job shape is the redaction:** the public log carries row indexes and the vocabulary below, nothing else, and every detail lands in the target repository ([private repositories](private-repositories.md)).
 
-The steps are [sync-repos.yml](../../../.github/workflows/sync-repos.yml)'s, each a script under [.github/scripts/](../../../.github/scripts/) (`fleet/` for discovery and selection, `sync/` for the rest) or a checkout. The plan resolves the build ([build-provenance.md](../build-provenance.md)) and selects the rows; each row checks out the build and the target, adds modules, migrates, writes, delivers, and prints its verdict.
+The steps are [sync-repos.yml](../../../.github/workflows/sync-repos.yml)'s, each a script under [.github/scripts/](../../../.github/scripts/) (`fleet/` for discovery and selection, `sync/` for the rest) or a checkout. The plan resolves the build ([build-provenance.md](../build-provenance.md)) and selects the rows; each row checks out the build and the target, adds modules, migrates, writes, runs the target's after-sync command, delivers, and prints its verdict.
 
 The build's own writer and migration runner run from its checkout, so the commit the manifest records is the code that wrote the tree.
 
@@ -64,14 +64,34 @@ A write (an issue, a comment, a label, a pull request) is read by its status too
 
 The deliver step takes the writer's output: a commit and a PR in the target, one commit onto a dispatched branch with no PR, nothing when the tree already matches the build, or one failure issue.
 
-- **What a delivery commits:** the manifest, the paths the writer's summary says it changed, the paths the rungs reported, and the registration on an `add_modules` run. Each is a literal pathspec (a `[` in a name is that character, not a class) forced past the target's own `.gitignore`. Nothing else is staged, and a path git cannot find fails the row.
+- **What a delivery commits:** the manifest, the paths the writer's summary says it changed, the paths the rungs and the after-sync command reported, and the registration on an `add_modules` run. Each is a literal pathspec (a `[` in a name is that character, not a class) forced past the target's own `.gitignore`. Nothing else is staged, and a path git cannot find fails the row.
 - **The commit** lands on `automation/repo-platform`, pushed with a lease. On a branch dispatch it lands on the dispatched branch instead ([syncing a branch](#syncing-a-branch)).
 - **The PR's body is the report.** Auto-merge is armed only when `hold` is false and the run's `manual` and `add_modules` inputs are both empty.
 - **A refresh** re-bases the PR onto the checkout's default branch, and a fork's PR from a same-named branch is never taken for the sync's.
 - **A tree that already matches the build** closes any open sync PR as obsolete: disarmed, closed with a one-line comment, its branch deleted.
-- **A failed checkout, writer, or push** files or refreshes one `[repo-platform] sync failed` issue in the target with the log tails.
-- **No recovery mode:** a broken target is re-synced by re-running the workflow, and the writer replaces platform files whole.
+- **A failed checkout, writer, after-sync command, or push** files or refreshes one `[repo-platform] sync failed` issue in the target with the log tails.
+- **No recovery mode:** a broken target is re-synced by re-running the workflow, and the writer replaces platform files whole. A re-run keeps its own run's workflow file, so recovery across a change to the row's steps is a fresh dispatch.
 - **Every line** goes to `$RUNNER_TEMP/deliver.log`.
+
+## The after-sync command
+
+A repository whose own files restate a value the platform writes (a toolchain pin copied into its lockfile, its devcontainer, its compose file) declares the command that moves those copies as `after_sync` in `.repo-platform.yml`, and the row runs it in the target checkout once the writer has written:
+
+```text
+the writer wrote the build -> after_sync.ts reads the target's registration
+                           -> no `after_sync`: nothing runs, nothing more is staged
+                           -> the command runs in the target, with the fleet's bun on PATH, without a shell
+                           -> its stdout, one checkout-relative path per line, is staged with the writer's paths
+                           -> its section ends the report: `### After sync`, the command and the paths it wrote
+```
+
+- **The contract is a rung's** ([writer.md](writer.md#migrations)): stdout is the paths written, one per line, and nothing else. A path it wrote but did not print stays out of the commit.
+- **Its stderr stays out of the report:** it goes to the run's `after-sync.log`, and reaches the writer's log only when the command fails, where the failure report quotes it.
+- **The command is argv words separated by single spaces,** run without a shell, so no quoting and no shell characters; the registration grammar refuses them ([the registration reference](https://github.com/Vivswan/repo-platform/blob/main/skills/repo-platform-new-project/references/registration.md#keys)).
+- **No secret of its own reaches it:** the step passes no token, and the command runs with what the checkout carries: nothing in the operator's clone, the repository token in the label-triggered branch sync, as every step of that workflow does.
+- **A nonzero exit fails the row** as a writer failure does: nothing is delivered, and the failure issue (the branch sync's comment) carries the log tail with the command's stderr.
+- **A command that finds every copy moved prints nothing:** the report reads `wrote nothing`, and the row delivers what the writer wrote alone.
+- **The branch syncs run it too,** the dispatch's and the label's, after the writer and before the push.
 
 ## Adding modules
 
@@ -106,7 +126,7 @@ row <i>: branch pushed
 
 The same row runs against that branch: the clone checks it out, the writer reads the registration on it, and the delivery commits the writer's output onto it as one commit (`chore: sync repo-platform build <sha>`). The push carries a lease on the commit the row cloned, so a commit pushed to the branch meanwhile fails the push instead of being overwritten.
 
-- **No sync PR, no auto-merge, and no issue touched on a clean run:** the failure issue is the default-branch sync's. A failed checkout, writer, or push files it as any delivery failure does.
+- **No sync PR, no auto-merge, and no issue touched on a clean run:** the failure issue is the default-branch sync's. A failed checkout, writer, after-sync command, or push files it as any delivery failure does.
 - **The report** the PR body would carry goes to the run's job summary, for a public repository; a private repository's summary says the report is withheld, and the commit on the branch is the record.
 - **The default branch is refused:** a direct push there would pass the repository's PR gate, and the plain dispatch syncs it through a PR.
 - **The branch name** rides the event payload as the repository name does, never step env, and never reaches the log; a public repository's job summary is the one place that names it.
@@ -138,6 +158,7 @@ A human adds the `repo-platform:sync` label to a pull request; the repository's 
 ```text
 label added -> checks out the branch and the platform at `stable`
             -> the migrations, then the writer over the branch (the operator's migrate and write steps)
+            -> the repository's after-sync command, when its registration declares one
             -> the delivery step takes the label off
             -> one commit onto the branch, pushed with a lease on the commit it checked out
             -> one sticky comment on the pull request carrying the report
@@ -150,6 +171,8 @@ label added -> checks out the branch and the platform at `stable`
 - **What the label covers:** toolchain pins, the rendered settings, the `.gitignore` and `AGENTS.md` regions, the manifest stamp, and the validator's drift findings on any file outside `.github/workflows/`. A change under `.github/workflows/` stays with the operator's branch dispatch.
 - **The job holds** `contents: write` and `pull-requests: write` (the comment and the label), nothing else, with no secret.
 - **A run that goes red before the delivery step** (a checkout or the install) leaves the label on: remove it and add it again to retry.
+- **A workflow behind the build** (the sync PR carrying a newer `sync-branch.yml` not yet merged) fails the same way, naming the step outcome it did not pass, the label still on.
+- **Recovering from that:** merge the sync PR and bring its base into the pull request's branch first, since the job checks out the branch and the writer would otherwise rewrite its old `sync-branch.yml`, a change the repository token cannot push. Then label again, or sync the branch from the operator ([Syncing a branch](#syncing-a-branch)).
 - **The label is declared** in the baseline settings layer ([settings.md](../../settings.md#what-the-baseline-contains)); the validator's red comment names it as the remedy for managed drift.
 
 ## This repository as a target

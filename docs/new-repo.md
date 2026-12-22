@@ -54,6 +54,10 @@ The managed region of `.gitignore` carries the OS and editor templates, the sele
 
 A repository that must carry byte-identical copies of a platform-written file at paths the platform does not own declares them under `mirrors` in `.repo-platform.yml`, and every sync rewrites them in the same PR ([platform/sync/mirrors.md](platform/sync/mirrors.md)).
 
+### Copies a command moves
+
+A repository whose own files restate a value the platform writes (its lockfile's `@types/bun`, a devcontainer's bun feature) declares the command that moves them as `after_sync` in `.repo-platform.yml`; every sync runs it after writing and commits what it prints ([the after-sync command](platform/sync/operator.md#the-after-sync-command)).
+
 ## 3. Add checks to checks.yml
 
 CI is split so the platform can keep improving its half while each repo keeps its own checks:
