@@ -3,7 +3,7 @@
 // request's own repository (docs/platform/sync/operator.md, "Syncing a branch by label"). The log is the repository's own, so nothing here
 // is redacted; the pull request's one sticky comment is the record a human reads.
 //
-// The label comes off before anything is judged, so adding it again is always a new run. A hold is refused before the
+// Once the step outcomes are read, the label comes off before anything is judged, so adding it again is always a new run. A hold is refused before the
 // tree is compared: a held link leaves no diff. The repository token cannot create or update a file under
 // .github/workflows, so a diff touching one is refused whole and the comment names the operator's branch dispatch.
 

@@ -1,9 +1,10 @@
-// A checkout left as the migrations and the writer leave it, with the summary the writer hands the delivery and the
-// runner's migrated list: the tree `git add --all` cannot commit whole, and one a glob pathspec would over-stage. Both
+// A checkout left as the migrations, the writer, and the after-sync command leave it, with the summary the writer
+// hands the delivery and the two runners' lists: the tree `git add --all` cannot commit whole, and one a glob pathspec would over-stage. Both
 // delivery tests drive their script over it.
 
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { AFTER_SYNC_FILE } from "../../.github/scripts/sync/after_sync.ts";
 import { writePathList } from "../../.github/scripts/sync/path_list.ts";
 import { buildReport, type SyncReport } from "../../.github/scripts/sync/writer/report.ts";
 import { MANIFEST_NAME } from "../../actions/shared/platform.ts";
@@ -85,7 +86,7 @@ export function writtenTree(root: string, build: string): SyncReport {
   });
   if (migrate.exitCode !== 0) throw new Error(`migrate.ts failed: ${migrate.stderr}`);
   write(target, AFTER_SYNC_PATH, "after\n");
-  writePathList(join(root, "temp", "after-sync.txt"), [AFTER_SYNC_PATH]);
+  writePathList(join(root, "temp", AFTER_SYNC_FILE), [AFTER_SYNC_PATH]);
 
   write(target, IGNORED_PATH, "1.2.3\n");
   write(target, MANIFEST_NAME, `{"${IGNORED_PATH}": {"class": "managed"}}\n`);

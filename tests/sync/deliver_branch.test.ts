@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SYNC_IDENTITY } from "../../.github/scripts/shared/git_identity.ts";
 import { BOT_LOGIN } from "../../.github/scripts/shared/sticky_comment.ts";
+import { AFTER_SYNC_FILE } from "../../.github/scripts/sync/after_sync.ts";
 import { prTitle } from "../../.github/scripts/sync/deliver.ts";
 import type { SyncReport } from "../../.github/scripts/sync/writer/report.ts";
 import { SYNC_LABEL } from "../../actions/shared/platform.ts";
@@ -101,6 +102,14 @@ beforeAll(async () => {
 });
 afterAll(() => api.stop());
 
+/** The after-sync step's outcome as the workflow reports it: skipped once a rung or the writer did not succeed. */
+function afterSyncOutcome(options: Options): string {
+  if (options.afterSync !== undefined) return options.afterSync;
+  return (options.migrate ?? "success") !== "success" || (options.writer ?? "success") !== "success"
+    ? "skipped"
+    : "success";
+}
+
 function run(options: Options = {}): Run {
   const root = temp.dir("deliver-branch-");
   const runnerTemp = join(root, "temp");
@@ -109,7 +118,7 @@ function run(options: Options = {}): Run {
   mkdirSync(target);
   mkdirSync(join(root, "build"));
   writeFileSync(join(runnerTemp, "migrated.txt"), "");
-  writeFileSync(join(runnerTemp, "after-sync.txt"), "");
+  writeFileSync(join(runnerTemp, AFTER_SYNC_FILE), "");
   const summary = options.written?.(root) ?? quietReport(BUILD, options.hold ?? false);
   writeFileSync(join(runnerTemp, "summary.json"), JSON.stringify(summary));
   writeFileSync(join(runnerTemp, "sync.log"), REPORT);
@@ -138,7 +147,7 @@ function run(options: Options = {}): Run {
       GITHUB_RETRY_BASE_MS: "0",
       MIGRATE_OUTCOME: options.migrate ?? "success",
       WRITER_OUTCOME: options.writer ?? "success",
-      AFTER_SYNC_OUTCOME: options.afterSync ?? "success",
+      AFTER_SYNC_OUTCOME: afterSyncOutcome(options),
       STUB_COMMITTED: committed,
       GIT_CONFIG_GLOBAL: FIXTURE_GITCONFIG,
       ...(options.written === undefined ? {} : { STUB_REAL_GIT: REAL_GIT }),
@@ -300,9 +309,6 @@ describe("the branch delivery's outcomes", () => {
     });
   });
 
-  // The same tree the operator's delivery test drives: a path the branch's own .gitignore covers, a bracketed path
-  // (itself, not the sibling its glob form matches), and a rung's reported edit reach the pushed commit; a summary
-  // row git cannot find fails the run before any comment.
   // A workflow behind the build passes no after-sync outcome (the empty string here); the delivery refuses before it
   // touches anything, so the label stays for the retry once the workflow is current (operator.md, "Syncing a branch by label").
   test("a workflow that passes no after-sync outcome fails before the label comes off, naming the variable", () => {
@@ -315,7 +321,10 @@ describe("the branch delivery's outcomes", () => {
     expect(result.pushAttempted).toBe(false);
   });
 
-  test("over a real checkout, the ignored file, the bracketed file, and the rung's edit are in the pushed commit", () => {
+  // The same tree the operator's delivery test drives: a path the branch's own .gitignore covers, a bracketed path
+  // (itself, not the sibling its glob form matches), and the rung's and the after-sync command's reported edits reach the
+  // pushed commit; a summary row git cannot find fails the run before any comment.
+  test("over a real checkout, the ignored file, the bracketed file, the rung's edit, and the after-sync command's edit are in the pushed commit", () => {
     const result = run({ written: (root) => writtenTree(root, BUILD) });
     const commit = fixtureGit(result.target, ["rev-parse", "HEAD"]);
     expect({

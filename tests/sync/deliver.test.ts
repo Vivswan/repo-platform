@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { AFTER_SYNC_FILE } from "../../.github/scripts/sync/after_sync.ts";
 import {
   BODY_CAP,
   boundedReport,
@@ -164,6 +165,14 @@ function routesFor(options: Options): FakeRoutes {
   };
 }
 
+/** The after-sync step's outcome as the workflow reports it: skipped once the checkout or the writer did not succeed. */
+function afterSyncOutcome(options: Options): string {
+  if (options.afterSync !== undefined) return options.afterSync;
+  return options.checkout === "failure" || (options.writer ?? "success") !== "success"
+    ? "skipped"
+    : "success";
+}
+
 function run(options: Options = {}): Run {
   const root = temp.dir("deliver-");
   const runnerTemp = join(root, "temp");
@@ -171,7 +180,7 @@ function run(options: Options = {}): Run {
   const target = join(root, "target");
   mkdirSync(target);
   writeFileSync(join(runnerTemp, "migrated.txt"), "");
-  writeFileSync(join(runnerTemp, "after-sync.txt"), "");
+  writeFileSync(join(runnerTemp, AFTER_SYNC_FILE), "");
   const summary = options.written?.(root) ?? quietReport(BUILD, options.hold ?? false);
   writeFileSync(join(runnerTemp, "summary.json"), options.summaryText ?? JSON.stringify(summary));
   writeFileSync(join(runnerTemp, "sync.log"), REPORT);
@@ -214,7 +223,7 @@ function run(options: Options = {}): Run {
       ADD_MODULES: options.addModules ?? "",
       CHECKOUT_OUTCOME: options.checkout ?? "success",
       WRITER_OUTCOME: options.writer ?? "success",
-      AFTER_SYNC_OUTCOME: options.afterSync ?? "success",
+      AFTER_SYNC_OUTCOME: afterSyncOutcome(options),
       GIT_CONFIG_GLOBAL: FIXTURE_GITCONFIG,
       ...(options.written === undefined ? {} : { STUB_REAL_GIT: REAL_GIT }),
       ...(options.stub ?? {}),
@@ -564,7 +573,7 @@ describe("deliver.ts", () => {
   // A target whose own .gitignore covers a managed path (an excepted, ignored .bun-version whose exception the PR
   // removes): `git add --all` skipped it, the run went green with the manifest naming a file the commit lacked, and
   // the validator went red on the target's next PR. The commit changes exactly the rows the summary says changed on
-  // disk plus what the rungs reported: a bracketed path stages itself and not the sibling its glob form matches, a
+  // disk plus what the rungs and the after-sync command reported: a bracketed path stages itself and not the sibling its glob form matches, a
   // released record's absent file is not asked of git, and a row naming a path git cannot find fails the run.
   test.each<{
     reason: string;
@@ -575,7 +584,7 @@ describe("deliver.ts", () => {
   }>([
     {
       reason:
-        "the ignored file, the bracketed file, and the rung's edit are in the commit beside the manifest",
+        "the ignored file, the bracketed file, the rung's edit, and the after-sync command's edit are in the commit beside the manifest",
       written: (root) => writtenTree(root, BUILD),
       verdict: "opened",
       diff: WRITTEN_DIFF,

@@ -172,7 +172,7 @@ label added -> checks out the branch and the platform at `stable`
 - **The job holds** `contents: write` and `pull-requests: write` (the comment and the label), nothing else, with no secret.
 - **A run that goes red before the delivery step** (a checkout or the install) leaves the label on: remove it and add it again to retry.
 - **A workflow behind the build** (the sync PR carrying a newer `sync-branch.yml` not yet merged) fails the same way, naming the step outcome it did not pass, the label still on.
-- **Recovering from that:** merge the sync PR and bring its base into the pull request's branch first, since the job checks out the branch and the writer would otherwise rewrite its old `sync-branch.yml`, a change the repository token cannot push. Then label again, or sync the branch from the operator ([Syncing a branch](#syncing-a-branch)).
+- **Recovering from that:** merge the sync PR and bring its base into the pull request's branch first, since the job checks out the branch and the writer would otherwise rewrite its old `sync-branch.yml`, a change the repository token cannot push. Then remove the label and add it again, or sync the branch from the operator ([Syncing a branch](#syncing-a-branch)).
 - **The label is declared** in the baseline settings layer ([settings.md](../../settings.md#what-the-baseline-contains)); the validator's red comment names it as the remedy for managed drift.
 
 ## This repository as a target
