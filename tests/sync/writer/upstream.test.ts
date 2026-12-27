@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Glob } from "bun";
@@ -63,6 +63,9 @@ describe("normalizeUpstream", () => {
   });
 });
 
+/** fetchText with no wait between tries, so a test of the failure lines does not sleep. */
+const atOnce = (url: string) => fetchText(url, {}, 0);
+
 describe("fetchUpstream", () => {
   test("fetches every ref once from the host, normalized, and a ref named twice once", async () => {
     const urls: string[] = [];
@@ -95,7 +98,7 @@ describe("fetchUpstream", () => {
 
   // Every failure is an UpstreamFailure, the class check.ts tells from the writer's refusals: one branch throwing a
   // plain Error would read as a refusal, and the fleet's check as findings, again.
-  async function failing(promise: Promise<UpstreamBodies>, message: string): Promise<void> {
+  async function failing(promise: Promise<unknown>, message: string): Promise<void> {
     await expect(promise).rejects.toBeInstanceOf(UpstreamFailure);
     await expect(promise).rejects.toHaveProperty("message", message);
   }
@@ -125,10 +128,14 @@ describe("fetchUpstream", () => {
 
   test("a body that breaks off after the headers rejects with the fixed body line", async () => {
     // A raw socket: Bun.serve computes Content-Length from the Response, so only a socket can announce 100 bytes and send 6.
+    let connections = 0;
     const truncating = Bun.listen({
       hostname: "127.0.0.1",
       port: 0,
       socket: {
+        open() {
+          connections++;
+        },
         data(socket) {
           socket.write("HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\nThumbs");
           socket.end();
@@ -137,9 +144,10 @@ describe("fetchUpstream", () => {
     });
     try {
       await failing(
-        fetchUpstream(refs, `http://127.0.0.1:${truncating.port}`),
-        `GET http://127.0.0.1:${truncating.port}/github/gitignore/${SHA}/Global/Windows.gitignore failed while its body was read`,
+        fetchUpstream(refs, `http://127.0.0.1:${truncating.port}`, atOnce),
+        `GET http://127.0.0.1:${truncating.port}/github/gitignore/${SHA}/Global/Windows.gitignore failed while its body was read after 3 attempts`,
       );
+      expect(connections).toBe(3);
     } finally {
       truncating.stop(true);
     }
@@ -149,8 +157,67 @@ describe("fetchUpstream", () => {
     const dead = serveUpstream(join(FIXTURES, "upstream"));
     dead.stop();
     await failing(
-      fetchUpstream(refs, dead.host),
-      `GET ${dead.host}/github/gitignore/${SHA}/Global/Windows.gitignore failed before a response (network, TLS, or timeout)`,
+      fetchUpstream(refs, dead.host, atOnce),
+      `GET ${dead.host}/github/gitignore/${SHA}/Global/Windows.gitignore failed before a response (network, TLS, or timeout) after 3 attempts`,
     );
+  });
+
+  // The raw-content host answered 503 to one pinned file on four runs in two days: without the retries each such flake
+  // costs a re-run by hand, and with them a real outage still fails on the third try.
+  describe("a transient failure is tried again, a final one is not", () => {
+    /** A host answering `statuses` in order, then 200 "ok"; `calls` is how many requests it saw. */
+    function answering(statuses: number[]) {
+      let calls = 0;
+      const server = Bun.serve({
+        port: 0,
+        hostname: "127.0.0.1",
+        fetch: () => {
+          const status = statuses[calls] ?? 200;
+          calls++;
+          return status === 200 ? new Response("ok") : new Response("down", { status });
+        },
+      });
+      return {
+        url: `http://127.0.0.1:${server.port}/x`,
+        calls: () => calls,
+        stop: () => server.stop(true),
+      };
+    }
+
+    test("a 503 twice, then 200: the body, on the third request", async () => {
+      const host = answering([503, 503]);
+      try {
+        expect(await fetchText(host.url, {}, 0)).toBe("ok");
+        expect(host.calls()).toBe(3);
+      } finally {
+        host.stop();
+      }
+    });
+
+    test("a 503 every time: the fixed line naming the attempts, after three requests with 1 and 4 units of wait between", async () => {
+      const host = answering([503, 503, 503, 503]);
+      const sleep = spyOn(Bun, "sleep").mockImplementation(() => Promise.resolve());
+      try {
+        await failing(
+          fetchText(host.url, {}, 5),
+          `GET ${host.url} failed: HTTP 503 after 3 attempts`,
+        );
+        expect(host.calls()).toBe(3);
+        expect(sleep.mock.calls).toEqual([[5], [20]]);
+      } finally {
+        sleep.mockRestore();
+        host.stop();
+      }
+    });
+
+    test("a 404 is final: one request, the plain line", async () => {
+      const host = answering([404, 200]);
+      try {
+        await failing(fetchText(host.url, {}, 0), `GET ${host.url} failed: HTTP 404`);
+        expect(host.calls()).toBe(1);
+      } finally {
+        host.stop();
+      }
+    });
   });
 });
