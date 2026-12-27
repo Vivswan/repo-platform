@@ -1,7 +1,5 @@
-// LICENSE.md is read byte to byte by the fleet's managed-files check, so a run fact rendered into it (a year read from
-// the clock) would redden every repository receiving the fleet license at the year's turn, until a sync rewrote the
-// file. The written file is the managed region holding the template with the copyright holder filled in, and nothing
-// else of the run.
+// The fleet's managed-files check reruns the writer and compares LICENSE.md byte for byte, so any run-dependent output
+// would fail the check on an unchanged checkout.
 
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
