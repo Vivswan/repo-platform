@@ -38,5 +38,6 @@ The entry moves to the build when the sync wrote a change or the checker changed
 The fleet's `validate-managed-files` check judges a repository as [check.ts](../../../actions/validate-managed-files/check.ts) judges it at the commit the manifest records, byte to byte against what that platform tree writes, so a platform change reddens a repository only once it syncs.
 
 - **A pending registration change** is red until the sync that carries it lands.
+- **An upstream file the check cannot fetch** leaves the repository not judged: the step summary names the GET and how it failed (a non-200 answer with its status, no answer, or an unreadable body) and carries no sync advice, since no byte was compared. The next run judges again.
 - **Freshness never fails:** the action reports how far `stable` has moved past the recorded commit, and a sync moves the judge under [the stamp rule](#when-the-judged-commit-moves).
 - **The hygiene checks** (a `release-as` key in `release-please-config.json`, a conflict-marker line in any tracked file git reads as text) read no platform data and run from the action at `stable`; YAML syntax and duplicate keys are the yamllint step's, in the same job.
