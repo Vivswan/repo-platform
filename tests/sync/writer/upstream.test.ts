@@ -7,6 +7,7 @@ import {
   fetchUpstream,
   normalizeUpstream,
   UpstreamBodies,
+  UpstreamFailure,
 } from "../../../.github/scripts/sync/writer/upstream.ts";
 import { parseFilesConfig, upstreamRefs } from "../../../actions/plan/files_config.ts";
 import type { LoopbackServer } from "../../shared/loopback_server.ts";
@@ -92,10 +93,18 @@ describe("fetchUpstream", () => {
     );
   });
 
+  // Every failure is an UpstreamFailure, the class check.ts tells from the writer's refusals: one branch throwing a
+  // plain Error would read as a refusal, and the fleet's check as findings, again.
+  async function failing(promise: Promise<UpstreamBodies>, message: string): Promise<void> {
+    await expect(promise).rejects.toBeInstanceOf(UpstreamFailure);
+    await expect(promise).rejects.toHaveProperty("message", message);
+  }
+
   test("a path the host does not serve rejects with the fixed HTTP line, before any body is kept", async () => {
-    await expect(
+    await failing(
       fetchUpstream([ref("Node.gitignore"), ref("Gone.gitignore")], served.host),
-    ).rejects.toThrow(`GET ${served.host}/github/gitignore/${SHA}/Gone.gitignore failed: HTTP 404`);
+      `GET ${served.host}/github/gitignore/${SHA}/Gone.gitignore failed: HTTP 404`,
+    );
   });
 
   test("a 2xx that is not 200 rejects too: an empty 204 body would render a heading over nothing", async () => {
@@ -105,7 +114,8 @@ describe("fetchUpstream", () => {
       fetch: () => new Response(null, { status: 204 }),
     });
     try {
-      await expect(fetchUpstream(refs, `http://127.0.0.1:${noContent.port}`)).rejects.toThrow(
+      await failing(
+        fetchUpstream(refs, `http://127.0.0.1:${noContent.port}`),
         `GET http://127.0.0.1:${noContent.port}/github/gitignore/${SHA}/Global/Windows.gitignore failed: HTTP 204`,
       );
     } finally {
@@ -126,7 +136,8 @@ describe("fetchUpstream", () => {
       },
     });
     try {
-      await expect(fetchUpstream(refs, `http://127.0.0.1:${truncating.port}`)).rejects.toThrow(
+      await failing(
+        fetchUpstream(refs, `http://127.0.0.1:${truncating.port}`),
         `GET http://127.0.0.1:${truncating.port}/github/gitignore/${SHA}/Global/Windows.gitignore failed while its body was read`,
       );
     } finally {
@@ -137,7 +148,8 @@ describe("fetchUpstream", () => {
   test("a host that does not answer rejects with the fixed network line, never the runtime's text", async () => {
     const dead = serveUpstream(join(FIXTURES, "upstream"));
     dead.stop();
-    await expect(fetchUpstream(refs, dead.host)).rejects.toThrow(
+    await failing(
+      fetchUpstream(refs, dead.host),
       `GET ${dead.host}/github/gitignore/${SHA}/Global/Windows.gitignore failed before a response (network, TLS, or timeout)`,
     );
   });

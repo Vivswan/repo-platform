@@ -9,6 +9,8 @@
 //   exit 0  the repository is what this tree writes
 //   exit 1  findings: the writer's hold reasons, then one line per path with a unified diff under each
 //   exit 2  the writer refused; its message is the output
+//   exit 3  an upstream file could not be fetched; the output names the GET and how it failed: a non-200 answer with
+//           its status, no answer, or an unreadable body
 
 import {
   copyFileSync,
@@ -30,7 +32,7 @@ import { parseFlags } from "../../.github/scripts/sync/writer/flags.ts";
 import { MirrorFailure } from "../../.github/scripts/sync/writer/mirrors.ts";
 import { type SyncReport, unifiedDiff } from "../../.github/scripts/sync/writer/report.ts";
 import { runSync } from "../../.github/scripts/sync/writer/sync.ts";
-import { RAW_HOST } from "../../.github/scripts/sync/writer/upstream.ts";
+import { RAW_HOST, UpstreamFailure } from "../../.github/scripts/sync/writer/upstream.ts";
 import { PLATFORM_NAME } from "../shared/platform.ts";
 
 const PLATFORM_ROOT = resolve(import.meta.dir, "../..");
@@ -190,6 +192,11 @@ async function main(argv: string[]): Promise<number> {
         upstream: flags.upstream ?? RAW_HOST,
       });
     } catch (error) {
+      if (error instanceof UpstreamFailure) {
+        console.log(error.message);
+        return 3;
+      }
+
       const lines =
         error instanceof MirrorFailure
           ? error.lines

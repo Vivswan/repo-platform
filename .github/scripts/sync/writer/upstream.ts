@@ -9,6 +9,9 @@ export const RAW_HOST = "https://raw.githubusercontent.com";
 
 export type Fetch = (url: string, headers?: Record<string, string>) => Promise<string>;
 
+/** A GET that yielded no 200 body. check.ts tells it from the writer's refusals: the bytes were never judged. */
+export class UpstreamFailure extends Error {}
+
 /** CRLF and trailing whitespace would fail the fleet's text gates on the rendered file; only the blank lines around the
  *  body go, so an indented first line (a YAML list item) keeps its indentation, and the renderer owns every newline. */
 export function normalizeUpstream(text: string): string {
@@ -19,7 +22,7 @@ export function normalizeUpstream(text: string): string {
     .replace(/\n+$/, "");
 }
 
-/** Both messages are fixed text: fetch()'s own rejection text is runtime-generated, and this is the run's one error annotation. */
+/** Every message is fixed text: fetch()'s own rejection text is runtime-generated, and this is the run's one error annotation. */
 export async function fetchText(
   url: string,
   headers: Record<string, string> = {},
@@ -31,14 +34,15 @@ export async function fetchText(
       signal: AbortSignal.timeout(30_000),
     });
   } catch {
-    throw new Error(`GET ${url} failed before a response (network, TLS, or timeout)`);
+    throw new UpstreamFailure(`GET ${url} failed before a response (network, TLS, or timeout)`);
   }
   // 200 alone: a 204 or 206 is "ok" to fetch and would render an empty or partial block.
-  if (response.status !== 200) throw new Error(`GET ${url} failed: HTTP ${response.status}`);
+  if (response.status !== 200)
+    throw new UpstreamFailure(`GET ${url} failed: HTTP ${response.status}`);
   try {
     return await response.text();
   } catch {
-    throw new Error(`GET ${url} failed while its body was read`);
+    throw new UpstreamFailure(`GET ${url} failed while its body was read`);
   }
 }
 

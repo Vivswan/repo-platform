@@ -198,6 +198,7 @@ const REMEDY =
 const checkSection = (body: string, remedy = `\n\n${REMEDY}`) =>
   `#### repo-platform at ${SHORT}\n\n\`\`\`diff\n${body}\n\`\`\`${remedy}`;
 const REFUSED = "1 manifest record is not a shape the writer records";
+const UNFETCHED = `GET https://raw.example.invalid/github/gitignore/${COMMIT}/Node.gitignore failed: HTTP 503`;
 const UNKNOWN_KEY = '.repo-platform.yml: (top level): Unrecognized key: "autofix"';
 const HYGIENE = "#### Errors (1)\n\n- docs/notes.md: carries conflict-marker lines";
 
@@ -235,6 +236,20 @@ describe("the recorded commit's check and the hygiene checks reach the report as
       verdict: { kind: "findings", findings: checkSection(REFUSED, "") },
       gate: BLOCKED,
       comment: `${HEADING}${checkSection(REFUSED, "")}\n\n${FAILS}\n`,
+    },
+    {
+      reason:
+        "an upstream file the check could not fetch is not judged: the GET and how it failed, no remedy",
+      env: { CHECK_EXIT: "3", CHECK_STDOUT: UNFETCHED },
+      runExit: 1,
+      verdict: {
+        kind: "not-judged",
+        reason: `repo-platform's check at ${SHORT} could not fetch an upstream file (${UNFETCHED})`,
+      },
+      gate: BLOCKED,
+      comment: notJudged(
+        `repo-platform's check at ${SHORT} could not fetch an upstream file (${UNFETCHED})`,
+      ),
     },
     {
       reason: "a hygiene finding alone blocks",

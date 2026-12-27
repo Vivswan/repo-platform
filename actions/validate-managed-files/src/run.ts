@@ -72,6 +72,12 @@ function judgeCheck(result: RunResult, short: string, behind: number | null): In
     return { kind: "findings", findings: checkFindings(short, exit.code, output, behind) };
   }
 
+  if (exit.kind === "exited" && exit.code === 3 && output !== "") {
+    return notJudged(
+      `${PLATFORM_NAME}'s check at ${short} could not fetch an upstream file (${output})`,
+    );
+  }
+
   return notJudged(
     `${PLATFORM_NAME}'s check at ${short} ended without a verdict (${failureDetail(result)})`,
   );

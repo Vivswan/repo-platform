@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { parseFilesConfig } from "../../../actions/plan/files_config.ts";
+import { parseFilesConfig, refKey, upstreamRefs } from "../../../actions/plan/files_config.ts";
 import { MANIFEST_NAME } from "../../../actions/shared/platform.ts";
 import { sha256 } from "../../../actions/shared/values.ts";
 import { boundedSpawnSync } from "../../shared/bounded_spawn";
@@ -24,12 +24,10 @@ import { spawnStubUpstream } from "../../shared/upstream_server";
 
 const temp = tempDirs();
 const REPO_ROOT = new URL("../../..", import.meta.url).pathname;
+const CONFIG = parseFilesConfig(readFileSync(join(REPO_ROOT, "files.yml"), "utf-8"));
 let upstream: LoopbackServer;
 beforeAll(async () => {
-  upstream = await spawnStubUpstream(
-    parseFilesConfig(readFileSync(join(REPO_ROOT, "files.yml"), "utf-8")),
-    temp.dir("check-upstream-"),
-  );
+  upstream = await spawnStubUpstream(CONFIG, temp.dir("check-upstream-"));
 });
 afterAll(() => upstream.stop());
 
@@ -76,8 +74,15 @@ function sync(target: string) {
   );
 }
 
-/** The scratch copy lands under TMPDIR, so an empty one after the run proves the copy was removed. */
-function check(target: string, scratch = temp.dir("check-scratch-")) {
+/** The scratch copy lands under TMPDIR, so an empty one after the run proves the copy was removed. `host` is the
+ *  raw-content host the writer fetches from, the stub serving every ref unless a test passes another. */
+function check(
+  target: string,
+  {
+    scratch = temp.dir("check-scratch-"),
+    host = upstream.host,
+  }: { scratch?: string; host?: string } = {},
+) {
   const run = boundedSpawnSync(
     [
       "bun",
@@ -91,7 +96,7 @@ function check(target: string, scratch = temp.dir("check-scratch-")) {
       "--build",
       BUILD,
       "--upstream",
-      upstream.host,
+      host,
     ],
     { cwd: REPO_ROOT, env: { ...fixtureGitEnv(), TMPDIR: scratch }, timeoutMs: 60_000 },
   );
@@ -125,6 +130,28 @@ describe("check.ts over a repository synced by this checkout's writer", () => {
     expect(run.stdout).not.toContain(MANIFEST_NAME);
     expect(snapshotTree(edited)).toEqual(before);
     expect(run.leftovers).toEqual([]);
+  });
+});
+
+describe("check.ts when an upstream file cannot be fetched", () => {
+  // A fleet run over bytes that had passed minutes earlier went red, sync hint and all; the one input that varies over
+  // identical bytes is the raw-content fetch, and every way a fetch fails read as a writer refusal. The bytes were never
+  // compared, so the check says that and nothing about them.
+  test("a 404 on one ref: exit 3 with that GET and its status alone, no finding, the scratch copy gone", async () => {
+    const target = synced();
+    const dir = temp.dir("check-upstream-gone-");
+    const gone = upstreamRefs(CONFIG.files)[0];
+    const partial = await spawnStubUpstream(CONFIG, dir);
+    try {
+      rmSync(join(dir, gone.path));
+      const run = check(target, { host: partial.host });
+      expect(run.stderr).toBe("");
+      expect(run.exitCode).toBe(3);
+      expect(run.stdout).toBe(`GET ${partial.host}/${refKey(gone)} failed: HTTP 404\n`);
+      expect(run.leftovers).toEqual([]);
+    } finally {
+      partial.stop();
+    }
   });
 });
 
@@ -173,7 +200,7 @@ describe("check.ts never writes through a link in the target", () => {
     const scratch = temp.dir("check-scratch-");
     mkdirSync(join(scratch, "source"));
     writeFileSync(join(scratch, "source/f"), "sentinel\n");
-    const run = check(target, scratch);
+    const run = check(target, { scratch });
     expect(readFileSync(join(scratch, "source/f"), "utf-8")).toBe("sentinel\n");
     expect(readFileSync(join(outer, "source/f"), "utf-8")).toBe("tracked\n");
     expect(run.exitCode).toBe(0);
