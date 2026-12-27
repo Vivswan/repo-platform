@@ -60,7 +60,7 @@ A malformed file is refused whole, every problem at once, each naming its place 
 
 An upstream ref is `{repository, sha, path}`: a file of a github.com repository at one pinned commit. It may stand where a tree source stands, as `files[].source` or a `files[].sources` value, and both read through one fetcher.
 
-- **Fetched** from `https://raw.githubusercontent.com/<repository>/<sha>/<path>` (`--upstream` swaps the host), every ref once per sync and before any file is written.
+- **Fetched** from `https://raw.githubusercontent.com/<repository>/<sha>/<path>` (`--upstream` swaps the host), one fetch per distinct ref, before any file is written, with up to three attempts on a transient answer (none, a cut body, a 5xx) and a growing wait between them. Any other status fails the sync at once.
 - **The body is normalized** (CRLF to LF, trailing spaces and tabs stripped, surrounding blank lines dropped), then rewritten by the entry's `replace`. As a source it is the entry's text.
 - **As a block** it is headed in the entry's region comment, `## <value> (<repository> <path>)` under `hash`, `<!-- <value> (<repository> <path>) -->` under `html`, bare on an entry without a region, and ends with a blank line.
 - **Two syncs render the same bytes** until [refresh-upstream.yml](../../../.github/workflows/refresh-upstream.yml) moves the pin. Weekly, its `commit` leg moves every distinct `{repository, sha}` the data file spells to that repository's HEAD by one PR on `automation/refresh-commit-pins`, its body each fetched file's diff between the two commits. The next sync renders the change wherever the file lands.
