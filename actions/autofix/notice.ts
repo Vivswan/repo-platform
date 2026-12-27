@@ -1,7 +1,6 @@
 // What the pull request is told. Every path, the commit subject, and every word of the hook's findings came from code
 // the pull request controls, so each is quoted here before it reaches Markdown: a one-line code span, or a fenced block
 // for findings. `visible` is the one place all of it passes.
-// FORK_NOTICE is what a fork's pull request is told when it is given the label.
 
 import { codeSpan, fenced } from "../../.github/scripts/shared/markdown_code.ts";
 import type { FixEvent } from "./paths.ts";
@@ -18,9 +17,6 @@ const FAILED_HEADLINE = {
   unmoved: "The push failed and the branch has not moved",
   unread: "The push failed, and the branch could not be read back",
 } as const;
-
-export const FORK_NOTICE =
-  "Forks are not fixed: the workflow token cannot push to a fork's branch. Run the repository's fixer locally and push the result. The `fix-lint` label was removed.";
 
 /** A path named to the reader, with why when the job naming it judged it itself. */
 export interface NamedPath {

@@ -181,7 +181,7 @@ A repository that declares `autofix.push` takes this cost on every fix the push 
 
 ## Forks, reruns, and removal
 
-- **A fork's pull request** given the label: the label is removed with a note that forks are not fixed. That job runs on `pull_request_target`, checks nothing out, and runs no pull request code. A fork's pushes run nothing.
+- **A fork's pull request** runs nothing, and a label given to it stays on. A fork's run holds a read-only token by default, and the `pull_request_target` lane that took the label off fails under GitHub's default Actions policy on a public repository.
 - **A push by Dependabot** starts its run as a fork's push does: read-only unless the workflow's `permissions` raise the token, which no real run has confirmed here. Count on the label for a Dependabot pull request: a person adds it, so its run holds the usual token.
 - **The label's name** is matched without case, as GitHub matches it.
 - **A rerun** is safe at every step: the label already gone, the commit already on the branch, and the notice already posted each read as done.

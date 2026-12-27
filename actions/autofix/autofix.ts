@@ -5,7 +5,6 @@
 //   read    -> hand the report's subject to the caller, for the commit-names gate to judge
 //   push    -> judge the patch again, commit it on the built sha, push leased to that sha, word the notice
 //   unlabel -> take the one-shot label off
-//   fork    -> take the label off a fork's pull request and say why nothing was fixed
 //
 // The push job trusts nothing the stage job hands over: it reads the event and the lists itself, and judges every path.
 
@@ -26,7 +25,6 @@ import {
 } from "../shared/action_runtime.ts";
 import {
   displacedBy,
-  FORK_NOTICE,
   type NamedPath,
   noticeOf,
   type Outcome,
@@ -708,9 +706,8 @@ async function main(): Promise<void> {
   const event = parseEvent(readFileSync(requireEnv("GITHUB_EVENT_PATH"), "utf8"));
   const tools: Tools = { run: capture, log: core };
 
-  if (phase === "unlabel" || phase === "fork") {
+  if (phase === "unlabel") {
     removeLabel(repository, event, tools);
-    if (phase === "fork") core.setOutput("notice", FORK_NOTICE);
     return;
   }
 
@@ -746,7 +743,7 @@ async function main(): Promise<void> {
   }
 
   if (phase !== "push") {
-    throw new Error(`phase must be plan, stage, read, push, unlabel, or fork; got '${phase}'`);
+    throw new Error(`phase must be plan, stage, read, push, or unlabel; got '${phase}'`);
   }
 
   const server = env("GITHUB_SERVER_URL", "https://github.com");

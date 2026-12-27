@@ -12,14 +12,13 @@ description: |
   - push: judges the downloaded patch against the lists again, commits it on the event's head sha, pushes it leased to
     that sha, and words the sticky notice.
   - unlabel: takes the fix-lint label off the pull request.
-  - fork: takes the label off a fork's pull request; `notice` says why nothing was fixed.
 
-  Every phase reads the pull request from the run's event payload, never from an input. Phases plan, unlabel, and fork
-  need GH_TOKEN in the environment (pull-requests read; write to remove the label); push needs it with contents write.
+  Every phase reads the pull request from the run's event payload, never from an input. Phases plan and unlabel need
+  GH_TOKEN in the environment (pull-requests read; write to remove the label); push needs it with contents write.
 
 inputs:
   phase:
-    description: plan, stage, read, push, unlabel, or fork.
+    description: plan, stage, read, push, or unlabel.
     required: true
   config:
     description: The plan action's `autofix-config` output, read from the default branch (phases plan, stage, push).
@@ -63,7 +62,7 @@ outputs:
     description: How the push ended, one of pushed, nothing, superseded, refused, failed (phase push).
     value: ${{ steps.run.outputs.outcome }}
   notice:
-    description: The sticky notice for the pull request, Markdown, empty when there is nothing to say (phases push, fork).
+    description: The sticky notice for the pull request, Markdown, empty when there is nothing to say (phase push).
     value: ${{ steps.run.outputs.notice }}
 
 runs:

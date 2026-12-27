@@ -154,7 +154,7 @@ runs-on: ${{ github.event.repository.private && vars.CI_RUNS_ON || 'ubuntu-lates
 
 - **One label:** the value is one runner label. A repository cannot name two.
 - **The repository's own files:** a starter is seeded once, so a `checks.yml`, `post-green.yml`, or nightly seeded before the line existed still says `ubuntu-latest` until the repository edits it. `copilot-setup-steps.yml` keeps a plain label: Copilot reads that job's `runs-on` itself.
-- **A fork's pull request** to a private repository reads the variable only when the repository's Actions settings send variables to fork pull requests: then it runs on that runner (only people with read access can open one), otherwise on `ubuntu-latest`. The autofix module's run on a fork's pull request reads the repository's own variables, so it goes to the runner either way.
+- **A fork's pull request** to a private repository reads the variable only when the repository's Actions settings send variables to fork pull requests: then it runs on that runner (only people with read access can open one), otherwise on `ubuntu-latest`.
 - **Visibility is the event's:** a run reads the visibility its event recorded, so a run started while private and rerun after the repository went public still goes to the runner. Delete the variable before making a repository public.
 - **npm publishing:** npm's trusted publishing accepts GitHub-hosted runners only, so a repository on its own runner cannot publish through the npm module.
 - **One job at a time:** a single runner runs the gate's jobs one after another, so a run takes longer than on GitHub's runners.
