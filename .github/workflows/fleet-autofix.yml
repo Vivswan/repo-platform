@@ -196,27 +196,3 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         with:
           phase: unlabel
-
-  # A fork's pull request: the workflow token cannot push to its branch, so the label comes off with a note. The job
-  # checks nothing out and runs no pull request code, which is what makes pull_request_target safe here.
-  fork:
-    if: github.event_name == 'pull_request_target'
-    runs-on: ${{ github.event.repository.private && vars.CI_RUNS_ON || 'ubuntu-latest' }}
-    timeout-minutes: 5
-    permissions:
-      pull-requests: write
-    steps:
-      - name: Remove the fix-lint label
-        id: fork
-        uses: $/actions/autofix
-        env:
-          GH_TOKEN: ${{ github.token }}
-        with:
-          phase: fork
-
-      - name: Say that forks are not fixed
-        if: steps.fork.outputs.notice != ''
-        uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
-        with:
-          header: repo-platform/autofix-label
-          message: ${{ steps.fork.outputs.notice }}

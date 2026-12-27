@@ -4,11 +4,8 @@
 // this repository's own CI, which never labels a fork's pull request.
 
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { parseEvent } from "../../actions/autofix/autofix";
-import { REPO_ROOT } from "../shared/action_step";
 import {
   contextReads,
   evaluateCondition,
@@ -17,6 +14,7 @@ import {
   interpolate,
   parseExpression,
 } from "../shared/github_expression";
+import { shippedSource } from "../shared/shipped_source.ts";
 
 interface Step {
   id?: string;
@@ -36,10 +34,7 @@ interface Workflow {
 
 type Context = Record<string, string | boolean>;
 
-const load = (rel: string) =>
-  parseYaml(
-    readFileSync(join(REPO_ROOT, rel), "utf8").replaceAll("{{github_username}}", "owner"),
-  ) as Workflow;
+const load = (rel: string) => parseYaml(shippedSource(rel)) as Workflow;
 const caller = load("files/autofix/.github/workflows/auto-fix.yml");
 const called = load(".github/workflows/fleet-autofix.yml");
 
@@ -51,14 +46,13 @@ const NO_NOTICE_LINE = interpolate(stickyStep(called.jobs.push)?.with?.message ?
 
 const REPOSITORY = "example/widget";
 
-/** A pull request event's context; a head repository of null is a fork that was deleted. */
+/** A pull_request event's context; a head repository of null is a fork that was deleted. */
 function event(
-  name: string,
   action: string,
   { head = REPOSITORY, label }: { head?: string | null; label?: string } = {},
 ): Context {
   const context: Context = {
-    "github.event_name": name,
+    "github.event_name": "pull_request",
     "github.event.action": action,
     "github.event.pull_request.number": "7",
     "github.repository": REPOSITORY,
@@ -100,74 +94,51 @@ describe("the managed auto-fix.yml", () => {
   test.each<{ reason: string; context: Context; calls: boolean }>([
     {
       reason: "the fix-lint label on a same-repository pull request",
-      context: event("pull_request", "labeled", { label: "fix-lint" }),
+      context: event("labeled", { label: "fix-lint" }),
       calls: true,
     },
     {
       reason: "another label",
-      context: event("pull_request", "labeled", { label: "bug" }),
+      context: event("labeled", { label: "bug" }),
       calls: false,
     },
     ...["opened", "synchronize", "reopened"].map((action) => ({
       reason: `a same-repository pull request ${action}`,
-      context: event("pull_request", action),
+      context: event(action),
       calls: true,
     })),
     {
       reason: "a fork's push, whose run holds a read-only token",
-      context: event("pull_request", "synchronize", FORK),
+      context: event("synchronize", FORK),
       calls: false,
     },
     {
-      reason: "a fork's label under pull_request",
-      context: event("pull_request", "labeled", { ...FORK, label: "fix-lint" }),
+      reason: "a fork's label, whose run cannot take the label off",
+      context: event("labeled", { ...FORK, label: "fix-lint" }),
       calls: false,
-    },
-    {
-      reason: "a fork's label under pull_request_target, for the removal",
-      context: event("pull_request_target", "labeled", { ...FORK, label: "fix-lint" }),
-      calls: true,
-    },
-    {
-      reason: "a deleted fork's label under pull_request_target",
-      context: event("pull_request_target", "labeled", { head: null, label: "fix-lint" }),
-      calls: true,
     },
     {
       reason: "a deleted fork's push",
-      context: event("pull_request", "synchronize", { head: null }),
-      calls: false,
-    },
-    {
-      reason:
-        "a same-repository label under pull_request_target, which the pull_request run already answers",
-      context: event("pull_request_target", "labeled", { label: "fix-lint" }),
-      calls: false,
-    },
-    {
-      reason: "a fork's other label under pull_request_target",
-      context: event("pull_request_target", "labeled", { ...FORK, label: "bug" }),
+      context: event("synchronize", { head: null }),
       calls: false,
     },
   ])("calls the fleet workflow or stands down: $reason", ({ context, calls }) => {
     expect(evaluateCondition(caller.jobs.autofix.if ?? "", context)).toBe(calls);
   });
 
-  // cancel-in-progress is on, and a same-repository label starts a pull_request run and a pull_request_target run at
-  // once. In one lane the second, which calls nothing, would cancel the fix. GitHub compares lane names without case,
-  // and anyone who may label can add a label named `push`, whose lane must not be the push's.
-  test("the label's fix, the same label's pull_request_target run, a push, and another label, even one named push, each hold their own lane; two pushes share one", () => {
+  // cancel-in-progress is on: two triggers in one lane would cancel each other's run. GitHub compares lane names
+  // without case, and anyone who may label can add a label named `push`, whose lane must not be the push's.
+  test("the label's fix, a push, and another label, even one named push, each hold their own lane; two pushes share one", () => {
     const lane = (context: Context) => interpolate(caller.concurrency.group, context).toLowerCase();
     const lanes = [
-      lane(event("pull_request", "labeled", { label: "fix-lint" })),
-      lane(event("pull_request_target", "labeled", { label: "fix-lint" })),
-      lane(event("pull_request", "synchronize")),
-      lane(event("pull_request", "labeled", { label: "bug" })),
-      lane(event("pull_request", "labeled", { label: "PUSH" })),
+      lane(event("labeled", { label: "fix-lint" })),
+      lane(event("synchronize")),
+      lane(event("labeled", { label: "bug" })),
+      lane(event("labeled", { label: "PUSH" })),
     ];
     expect({
       distinct: new Set(lanes).size,
-      pushesShare: lane(event("pull_request", "opened")) === lanes[2],
+      pushesShare: lane(event("opened")) === lanes[1],
     }).toEqual({ distinct: lanes.length, pushesShare: true });
   });
 });
@@ -247,12 +218,17 @@ describe("the called fleet-autofix.yml", () => {
       results: { stage: "failure" },
       jobs: ["plan", "stage", "push"],
     },
-    { reason: "a fork's label", on: TARGET, run: null, jobs: ["fork"] },
+    {
+      reason: "a label under pull_request_target, which an older caller still sends: no job",
+      on: TARGET,
+      run: null,
+      jobs: [],
+    },
     {
       reason: "pull_request_target with a forged plan output, where no fix job may start",
       on: TARGET,
       run: "true",
-      jobs: ["fork"],
+      jobs: [],
     },
   ])("the jobs that run: $reason", ({ on, run, results, jobs }) => {
     expect(jobsRunning(on, run, results)).toEqual(jobs);
@@ -384,18 +360,6 @@ describe("the called fleet-autofix.yml", () => {
     });
   });
 
-  // A fork is told through the label lane's comment: the label is what it answers, and a second comment for it
-  // would never be replaced. A job with no sticky step, or a step with no header, reads here as absent, never as equal.
-  test("the fork job's note and a label run's notice are one comment", () => {
-    const header = (job: Job) =>
-      interpolate(stickyStep(job)?.with?.header ?? "", { "github.event.action": "labeled" });
-    const headers = { fork: header(called.jobs.fork), push: header(called.jobs.push) };
-    expect({ present: Object.values(headers).every((name) => name !== ""), headers }).toEqual({
-      present: true,
-      headers: { fork: headers.push, push: headers.fork },
-    });
-  });
-
   // The gate's step runs under continue-on-error, and a skipped or failed one must read as "not accepted": a loose
   // test would commit under a subject the gate never saw.
   test.each([
@@ -436,10 +400,7 @@ describe("the called fleet-autofix.yml", () => {
         },
       };
       expect({
-        called: evaluateCondition(
-          caller.jobs.autofix.if ?? "",
-          event("pull_request", action, { label }),
-        ),
+        called: evaluateCondition(caller.jobs.autofix.if ?? "", event(action, { label })),
         hook: interpolate(hook?.with?.event ?? "", { "github.event.action": action }),
       }).toEqual({ called: true, hook: parseEvent(JSON.stringify(payload)).kind });
     },
