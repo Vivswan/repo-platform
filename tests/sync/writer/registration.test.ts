@@ -14,8 +14,8 @@ const PROJECT = { name: "My Repo", slug: "myrepo", description: "Does things" };
 const PROJECT_YAML = "project: {name: My Repo, slug: myrepo, description: Does things}\n";
 
 describe("placeholderValues", () => {
-  // The facts every LICENSE and README render from: the owner and its lower-case form come from the operator's
-  // slug, and the holder defaults to the owner with their GitHub page (the address the license points readers at).
+  // The holder's default carries the owner's GitHub page because the license directs readers to the address in the
+  // Required Notice.
   test.each([
     {
       reason: "a set copyright holder, a public repository",
