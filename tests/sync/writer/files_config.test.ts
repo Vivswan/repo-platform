@@ -14,7 +14,7 @@ import { tempDirs } from "../../shared/temp_dir";
 const temp = tempDirs();
 
 const BASE = `
-placeholders: [project_name, year]
+placeholders: [project_name, project_slug]
 modules:
   bun: { gitignore_sources: [Node, Bun] }
   pages: {}
