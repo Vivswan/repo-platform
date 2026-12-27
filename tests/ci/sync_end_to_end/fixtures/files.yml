@@ -7,7 +7,6 @@ placeholders:
   - github_username
   - github_username_lower
   - copyright_holder
-  - year
   - fuzzer_label
   - private
 modules:

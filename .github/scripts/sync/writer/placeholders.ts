@@ -7,7 +7,6 @@ export const PLACEHOLDER_NAMES = [
   "github_username",
   "github_username_lower",
   "copyright_holder",
-  "year",
   "private",
   "fuzzer_label",
   "fuzzer_label_color",

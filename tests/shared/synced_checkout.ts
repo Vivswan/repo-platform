@@ -6,7 +6,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { boundedSpawnSync } from "./bounded_spawn";
 
-const REPO_ROOT = new URL("../..", import.meta.url).pathname;
+const REPO_ROOT = join(import.meta.dir, "../..");
 const SYNC = join(REPO_ROOT, ".github/scripts/sync/writer/sync.ts");
 
 /** One writer run's hang bound; a test that makes several gives bun their sum as its own timeout. */

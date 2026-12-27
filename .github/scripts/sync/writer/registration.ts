@@ -19,7 +19,6 @@ export const PLACEHOLDER_SOURCE: Record<PlaceholderName, string> = {
   github_username: "the repository slug",
   github_username_lower: "the repository slug",
   copyright_holder: "project.copyright_holder",
-  year: "the clock",
   private: "the writer's --private flag",
   fuzzer_label: "labels.fuzzer (or the fuzzer module's tracking_label default)",
   fuzzer_label_color: "the fuzzer module's tracking_label color",
@@ -54,7 +53,6 @@ export function placeholderValues(
   repository: RepositorySlug,
   isPrivate: boolean,
   defaults: PlaceholderValues = {},
-  now: Date = new Date(),
 ): PlaceholderValues {
   const project = registration.project;
   const labels = registration.labels ?? {};
@@ -66,7 +64,6 @@ export function placeholderValues(
     github_username_lower: repository.owner.toLowerCase(),
     copyright_holder:
       project.copyright_holder ?? `${repository.owner} (https://github.com/${repository.owner})`,
-    year: String(now.getUTCFullYear()),
     private: String(isPrivate),
   };
   const optional: Partial<Record<PlaceholderName, string | undefined>> = {
