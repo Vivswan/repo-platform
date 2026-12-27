@@ -17,7 +17,7 @@ import {
 } from "../../../actions/plan/files_config.ts";
 
 const BASE = `
-placeholders: [project_name, year]
+placeholders: [project_name, project_slug]
 modules:
   bun: { gitignore_sources: [Node, Bun] }
   site: {}

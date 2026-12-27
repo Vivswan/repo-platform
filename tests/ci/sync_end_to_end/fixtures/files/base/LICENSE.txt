@@ -1,3 +1,3 @@
 MIT License
 
-Copyright (c) {{year}} {{copyright_holder}}
+Copyright (c) {{copyright_holder}}

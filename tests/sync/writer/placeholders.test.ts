@@ -13,7 +13,6 @@ const VALUES: PlaceholderValues = {
   github_username: "Owner",
   github_username_lower: "owner",
   copyright_holder: "Owner Inc",
-  year: "2026",
   fuzzer_label: "fuzz-nightly",
   nightly_label: "nightly-failure",
   site_label: "docs-link-rot",
@@ -24,9 +23,9 @@ describe("substitute", () => {
   // grammar is text, not a placeholder.
   test("substitutes every listed name and leaves Actions expressions and out-of-grammar tokens alone", () => {
     const text =
-      "# {{project_name}} by {{github_username}} ({{year}})\nsha: ${{ github.sha }} ${{github.ref}} {{ project_name }} {{a-b}}";
+      "# {{project_name}} by {{github_username}} ({{project_slug}})\nsha: ${{ github.sha }} ${{github.ref}} {{ project_name }} {{a-b}}";
     expect(substitute(text, VALUES)).toBe(
-      "# Demo by Owner (2026)\nsha: ${{ github.sha }} ${{github.ref}} {{ project_name }} {{a-b}}",
+      "# Demo by Owner (demo)\nsha: ${{ github.sha }} ${{github.ref}} {{ project_name }} {{a-b}}",
     );
   });
 
@@ -49,9 +48,12 @@ describe("missingPlaceholders", () => {
     const values = { ...VALUES, description: "" };
     const { fuzzer_label: _, ...without } = values;
     expect(
-      missingPlaceholders("{{description}} {{fuzzer_label}} {{description}} {{year}}", without),
+      missingPlaceholders(
+        "{{description}} {{fuzzer_label}} {{description}} {{project_slug}}",
+        without,
+      ),
     ).toEqual(["description", "fuzzer_label"]);
-    expect(missingPlaceholders("{{year}} ${{ github.sha }}", VALUES)).toEqual([]);
+    expect(missingPlaceholders("{{project_slug}} ${{ github.sha }}", VALUES)).toEqual([]);
   });
 });
 

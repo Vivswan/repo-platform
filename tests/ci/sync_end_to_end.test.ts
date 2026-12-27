@@ -32,7 +32,6 @@ const SYNC = join(REPO_ROOT, ".github/scripts/sync/writer/sync.ts");
 const FIXTURES = join(import.meta.dir, "sync_end_to_end/fixtures");
 const BUILD = "abcdef0123456789abcdef0123456789abcdef01";
 const MANIFEST = ".github/repo-platform-manifest.json";
-const YEAR = String(new Date().getUTCFullYear());
 
 const droppedMirrorNote = (path: string) =>
   `manifest record for \`${path}\` dropped: no mirror in files.yml or .repo-platform.yml reaches it now, so ` +
@@ -86,7 +85,7 @@ const FLEET_LINKS = {
 const noWriterNote = (path: string) =>
   `manifest record for \`${path}\` had no writer: no files.yml entry declares the path now; ` +
   "it is retired as a stale record (the Retired row has the outcome)";
-const NEW_LICENSE = `MIT License\n\nCopyright (c) ${YEAR} OwnerOrg (https://github.com/OwnerOrg)\n`;
+const NEW_LICENSE = `MIT License\n\nCopyright (c) OwnerOrg (https://github.com/OwnerOrg)\n`;
 const OWN_OVERLAY = [
   // Identity keys, a ruleset of its own, comment lines, a CRLF line, and no trailing newline, so the starter's
   // hands-off rule is checked byte for byte.

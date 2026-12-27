@@ -15,53 +15,39 @@ const PROJECT_YAML = "project: {name: My Repo, slug: myrepo, description: Does t
 
 describe("placeholderValues", () => {
   // The facts every LICENSE and README render from: the owner and its lower-case form come from the operator's
-  // slug, the holder defaults to the owner with their GitHub page (the address the license points readers at), and the year is UTC's. bun test pins the process to UTC, where a
-  // local-time read agrees with UTC at every instant, so each row sets a zone in which its instant belongs to the
-  // neighbouring year.
+  // slug, and the holder defaults to the owner with their GitHub page (the address the license points readers at).
+  // Nothing comes from the clock: the fleet's managed-files check reads each file byte to byte, so a rendered year
+  // would redden every repository receiving the fleet license at the year's turn.
   test.each([
     {
-      reason: "a set copyright holder, a public repository, the year's last minute east of UTC",
+      reason: "a set copyright holder, a public repository",
       copyright_holder: "Owner Inc",
       isPrivate: false,
-      now: "2031-12-31T23:59:00Z",
-      zone: "Pacific/Kiritimati",
       expected: "Owner Inc",
     },
     {
-      reason:
-        "an unset copyright holder is the owner with their GitHub page, a private repository, the year's first half hour west of UTC",
+      reason: "an unset copyright holder is the owner with their GitHub page, a private repository",
       copyright_holder: undefined,
       isPrivate: true,
-      now: "2031-01-01T00:30:00Z",
-      zone: "Pacific/Honolulu",
       expected: "OwnerOrg (https://github.com/OwnerOrg)",
     },
-  ])("$reason", ({ copyright_holder, isPrivate, now, zone, expected }) => {
+  ])("$reason", ({ copyright_holder, isPrivate, expected }) => {
     const registration = { modules: [], project: { ...PROJECT, copyright_holder } };
-    const runnerZone = process.env.TZ;
-    process.env.TZ = zone;
-    try {
-      expect(placeholderValues(registration, SLUG, isPrivate, {}, new Date(now))).toEqual({
-        project_name: "My Repo",
-        project_slug: "myrepo",
-        description: "Does things",
-        github_username: "OwnerOrg",
-        github_username_lower: "ownerorg",
-        copyright_holder: expected,
-        year: "2031",
-        private: String(isPrivate),
-      });
-    } finally {
-      if (runnerZone === undefined) delete process.env.TZ;
-      else process.env.TZ = runnerZone;
-    }
+    expect(placeholderValues(registration, SLUG, isPrivate)).toEqual({
+      project_name: "My Repo",
+      project_slug: "myrepo",
+      description: "Does things",
+      github_username: "OwnerOrg",
+      github_username_lower: "ownerorg",
+      copyright_holder: expected,
+      private: String(isPrivate),
+    });
   });
 
   // Precedence: flipped, a repository's own label name would be ignored silently and its nightly issues filed
   // under the fleet default; a default alone fills the name. A name neither side gives has no value, and sync.ts
   // refuses a source that uses it.
   test("the registration's own labels win over the module defaults, a default alone fills the name, and a name neither side gives has no value", () => {
-    const NOW = new Date("2031-06-01T00:00:00Z");
     const base = {
       project_name: "My Repo",
       project_slug: "myrepo",
@@ -69,7 +55,6 @@ describe("placeholderValues", () => {
       github_username: "OwnerOrg",
       github_username_lower: "ownerorg",
       copyright_holder: "OwnerOrg (https://github.com/OwnerOrg)",
-      year: "2031",
       private: "false",
     };
     const defaults = {
@@ -80,13 +65,13 @@ describe("placeholderValues", () => {
       site_label: "docs-link-rot",
     };
     const unlabeled = { modules: [], project: PROJECT };
-    expect(placeholderValues(unlabeled, SLUG, false, {}, NOW)).toEqual(base);
-    expect(placeholderValues(unlabeled, SLUG, false, defaults, NOW)).toEqual({
+    expect(placeholderValues(unlabeled, SLUG, false)).toEqual(base);
+    expect(placeholderValues(unlabeled, SLUG, false, defaults)).toEqual({
       ...base,
       ...defaults,
     });
     const registration = { ...unlabeled, labels: { fuzzer: "fuzz", site: "rot" } };
-    expect(placeholderValues(registration, SLUG, false, defaults, NOW)).toEqual({
+    expect(placeholderValues(registration, SLUG, false, defaults)).toEqual({
       ...base,
       ...defaults,
       fuzzer_label: "fuzz",
