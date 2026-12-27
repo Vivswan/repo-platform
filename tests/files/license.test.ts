@@ -15,7 +15,7 @@ import { tempDirs } from "../shared/temp_dir";
 import { spawnStubUpstream } from "../shared/upstream_server";
 
 const temp = tempDirs();
-const REPO_ROOT = new URL("../..", import.meta.url).pathname;
+const REPO_ROOT = join(import.meta.dir, "../..");
 const TEMPLATE = readFileSync(join(REPO_ROOT, "files/base/LICENSE.md"), "utf-8");
 
 let upstream: LoopbackServer;
