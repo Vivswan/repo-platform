@@ -54,6 +54,11 @@ rulesets:
             require_last_push_approval: false
             # An unresolved review thread is an unaddressed finding.
             required_review_thread_resolution: true
+            # Declared so the render says what is live: GitHub enables this by
+            # default on new and existing rulesets. It asks one more approval of
+            # a pull request Copilot opened with no person on it, and binds only
+            # while the count above is more than zero.
+            require_extra_approval_for_unattributed_changes: true
             # Squash-only merges (enforced by the ruleset, not just repo
             # settings).
             allowed_merge_methods:
