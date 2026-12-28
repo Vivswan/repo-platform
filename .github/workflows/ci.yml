@@ -287,8 +287,8 @@ jobs:
       # The skills' Vale styles over this repository's pages (.vale.ini); the release by sha256, as pinact above.
       - name: Install the pinned Vale release
         env:
-          VALE_VERSION: 3.32.0
-          VALE_SHA256: 2ef171fe912ba94b3d0c41460920140484704c78d5fcb21207b7279938124252
+          VALE_VERSION: 3.33.2
+          VALE_SHA256: ef04b950da574cc8eda6bc51293e49efae84026a6a8df7928a7f8ca0333af706
         run: |
           curl -fsSL --retry 3 --retry-all-errors -o "$RUNNER_TEMP/vale.tar.gz" \
             "https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
