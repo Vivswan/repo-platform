@@ -146,6 +146,8 @@ The two protection rulesets live in [files/settings/override.yml](../files/setti
 
 - **Merge commits cannot be pushed directly,** even by admins (`git pull --rebase`).
 
+- **`require_extra_approval_for_unattributed_changes` is declared on,** GitHub's default on new and existing rulesets, so the render says what is live. It asks one more approval of a pull request Copilot opened with no person on it, and binds only while `required_approving_review_count` is above zero, so it holds nothing in the fleet today.
+
 ### The pr-title ruleset
 
 A third default-branch ruleset, `pr-title`, requires the managed [pr-title.yml](../files/pr-title/.github/workflows/pr-title.yml) workflow's own `pr-title` check (Actions-pinned, like `all-green`) on repos selecting the pr-title module. The module's layer ([files/pr-title/settings.yml](../files/pr-title/settings.yml)) carries the whole ruleset, so selecting the module declares it and deselecting drops it from the render.
