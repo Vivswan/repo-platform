@@ -418,15 +418,16 @@ test("the view closes when the reader leaves its page through history", async ()
     });
 
     // A finished lightbox left through history: the content update starts medium-zoom's fading close, and the
-    // page stays inert under the fade until the close lands. The fade is the 300ms one: under reduced motion the
-    // close lands on the next frame and the sample could come after it.
+    // page stays inert under the fade until the close lands. The fade is the 300ms one, so a release in any task
+    // between the two has room to show. Under reduced motion the close would land on the next frame.
     await cdp.send("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
     });
     await evaluate(page, WHEN_TITLED("Fixture", "history.back()"));
     await evaluate(page, WHEN_ATTACHED);
-    expect(await evaluate<Record<string, boolean>>(page, LEAVE_OPEN_LIGHTBOX)).toEqual({
-      inertDuringFade: true,
+    expect(await evaluate<Record<string, boolean | number>>(page, LEAVE_OPEN_LIGHTBOX)).toEqual({
+      inertAtOpen: true,
+      inertChangesBeforeClosed: 0,
       inertAfterClose: false,
       overlayAfterClose: false,
     });
@@ -591,23 +592,25 @@ const WHEN_ATTACHED = `new Promise((resolve) => {
   }).observe(document, { subtree: true, attributes: true, attributeFilter: ["class"] });
 })`;
 
-/** Opens the first image, waits for the open to finish, then leaves by Forward; reads inert while the close fades and again once medium-zoom reports it closed. */
+/** Leaves an open lightbox by Forward and reports whether the page stayed inert from the open until medium-zoom's closed event, and came back after it. */
 const LEAVE_OPEN_LIGHTBOX = `new Promise((resolve) => {
   const img = document.querySelector(".vp-doc img");
-  const inert = () => document.querySelector(".Layout").hasAttribute("inert");
+  const layout = document.querySelector(".Layout");
   img.addEventListener("medium-zoom:opened", () => {
-    img.addEventListener("medium-zoom:close", () => {
-      // medium-zoom fires this inside detach(), mid content update; the inert decision lands in the same task, so
-      // the next task sees it, well inside the 300ms fade.
-      let inertDuringFade = null;
-      setTimeout(() => { inertDuringFade = inert(); }, 0);
-      img.addEventListener("medium-zoom:closed", () => {
-        resolve({
-          inertDuringFade,
-          inertAfterClose: inert(),
-          overlayAfterClose: document.querySelector(".medium-zoom-overlay") !== null,
-        });
-      }, { once: true });
+    const inertAtOpen = layout.hasAttribute("inert");
+    let inertChangesBeforeClosed = 0;
+    const observer = new MutationObserver((records) => { inertChangesBeforeClosed += records.length; });
+    observer.observe(layout, { attributes: true, attributeFilter: ["inert"] });
+    img.addEventListener("medium-zoom:closed", () => {
+      // medium-zoom dispatches closed from its own handler, so the theme's release in it is still an undelivered
+      // record here. disconnect drops it. A release in an earlier task was delivered, and counted.
+      observer.disconnect();
+      resolve({
+        inertAtOpen,
+        inertChangesBeforeClosed,
+        inertAfterClose: layout.hasAttribute("inert"),
+        overlayAfterClose: document.querySelector(".medium-zoom-overlay") !== null,
+      });
     }, { once: true });
     history.forward();
   }, { once: true });
