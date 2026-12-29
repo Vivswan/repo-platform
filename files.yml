@@ -106,7 +106,7 @@ files:
   # --- base: every repository
   - { path: .editorconfig, class: split, region: hash }
   - { path: .gitattributes, class: split, region: hash }
-  # The github/gitignore templates are fetched at the pin by every sync; refresh-upstream.yml moves the pin weekly, as
+  # The github/gitignore templates are fetched at the pin by every sync; refresh-upstream.yml moves the pin, as
   # it moves each module's `pin` above.
   # macOS names its Finder icon file "Icon\r", which the template spells as a class holding a bare CR byte; text gates
   # refuse the byte, so the rendered line matches the file by a one-character glob instead.

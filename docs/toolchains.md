@@ -82,7 +82,7 @@ Rules that follow:
 
 A pinned module declares its pin in `files.yml` (`modules.<name>.pin`, its keys defined in [platform/sync/files.md](platform/sync/files.md#module-data)), data the refresh reads and never content the sync writes; bun's is the only one today.
 
-[refresh-upstream.yml](../.github/workflows/refresh-upstream.yml) (weekly cron plus manual dispatch) runs `release` pins as one matrix leg beside the `commit` pins of [platform/sync/files.md](platform/sync/files.md#upstream-refs), each on its own PR branch, so a toolchain bump is never held behind a gitignore diff:
+[refresh-upstream.yml](../.github/workflows/refresh-upstream.yml) (monthly cron plus manual dispatch) runs `release` pins as one matrix leg beside the `commit` pins of [platform/sync/files.md](platform/sync/files.md#upstream-refs), each on its own PR branch, so a toolchain bump is never held behind a gitignore diff:
 
 - **The latest release, never a prerelease,** is the pin's target; a source still unreachable after the API client's retries ([reading the GitHub API](platform/sync/operator.md#reading-the-github-api)), or a "latest" older than the pin (a backport surfacing as latest), aborts the run, since such a view cannot tell "nothing moved" from "could not see upstream's newest".
 - **A bun bump also pins `@types/bun`** to the same version in every package declaring it, which is why `.github/dependabot.yml` ignores that package; the types publish per bun release, so a run before they exist fails and the next run retries.

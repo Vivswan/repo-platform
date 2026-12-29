@@ -15,7 +15,8 @@ name: Refresh upstream pins
 
 on:
   schedule:
-    - cron: "31 10 * * 1"
+    # Cron ORs two restricted day fields, so it cannot express the first Monday.
+    - cron: "31 10 1 * *"
   workflow_dispatch:
 
 permissions:
