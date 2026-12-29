@@ -577,7 +577,13 @@ const LEAVE_OPENING_LIGHTBOX = `new Promise((resolve) => {
       navigated: !img.isConnected && document.querySelector("h1").textContent.startsWith("Other"),
     });
   }, { once: true });
+  // medium-zoom reads the transition's duration as the open starts and again as the close starts. The sheet
+  // covers the first read alone, so the open outlasts a slow page module and the close is timed from the normal 300ms.
+  const slowOpen = document.createElement("style");
+  slowOpen.textContent = ".medium-zoom-image { transition-duration: 10s !important }";
+  document.head.append(slowOpen);
   img.click();
+  slowOpen.remove();
   document.querySelector('a[href*="other"]').click();
 })`;
 
@@ -730,8 +736,7 @@ test("an article image opens by click or Enter in a lightbox over the nav, large
     expect(await evaluate<boolean>(page, FOCUS_ON_IMAGE)).toBe(true);
 
     // Leaving the page inside the opening transition: the content update closes the lightbox before its open
-    // finishes, and the close frees the new page. `opened` proves the other page landed inside the transition: a
-    // slow page module would let the open finish first and prove nothing.
+    // finishes, and the close frees the new page. `opened` proves the other page landed inside the open.
     await cdp.send("Emulation.setEmulatedMedia", {
       features: [{ name: "prefers-reduced-motion", value: "no-preference" }],
     });
