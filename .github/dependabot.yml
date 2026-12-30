@@ -9,6 +9,13 @@ updates:
     directories:
       - "/"
       - "/actions/**/*"
+    # The managed root copies, which the self-sync writes from files/, are left to it as the fleet's are: a bump lands
+    # in the own workflows and manifests, the pin census makes the same PR move the shipped sources, and the self-sync
+    # writes the copies after the merge. tests/files/dependabot_excludes.test.ts holds this list to the root workflows carrying the managed header.
+    exclude-paths:
+      - ".github/workflows/auto-assign.yml"
+      - ".github/workflows/pr-title.yml"
+      - ".github/workflows/sync-branch.yml"
     groups:
       actions:
         patterns: ["*"]
