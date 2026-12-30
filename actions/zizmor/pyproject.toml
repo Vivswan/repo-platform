@@ -1,7 +1,7 @@
 [project]
 name = "zizmor-action"
 version = "0"
-requires-python = "==3.13.*"
+requires-python = "==3.15.*"
 dependencies = ["zizmor==1.33.1"]
 
 [tool.uv]
