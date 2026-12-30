@@ -14,6 +14,10 @@
 #
 # A concurrency group on a job is keyed per commit (inputs.sha), since a shared lane replaces the pending run and
 # the release leg needs this hook.
+#
+# The caller passes the repository's secrets through and grants contents: write, id-token: write, and pull-requests:
+# write. A job that pushes a branch, opens a pull request, or publishes with the run's OIDC token raises itself with
+# its own block.
 
 name: Post Green
 
@@ -24,6 +28,9 @@ on:
         description: The green main commit the calling run judged.
         required: true
         type: string
+
+permissions:
+  contents: read
 
 jobs:
   noop:

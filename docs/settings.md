@@ -12,7 +12,7 @@ This page is the settings model of a managed repository: the layers the sync ren
 
 | #   | Layer                    | Home                                                                                                      | Contents                                                                                                                                                      |
 | --- | ------------------------ | --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Fleet baseline           | [files/settings/baseline.yml](../files/settings/baseline.yml)                                             | the overridable fleet defaults: repository feature toggles, default branch, the unconditional labels                                                          |
+| 1   | Fleet baseline           | [files/settings/baseline.yml](../files/settings/baseline.yml)                                             | the overridable fleet defaults: repository feature toggles, default branch, the Actions pull-request flag, the unconditional labels                           |
 | 2   | Fleet visibility overlay | [files/settings/public.yml](../files/settings/public.yml) or [private.yml](../files/settings/private.yml) | public: `security_and_analysis`, and the `main` ruleset's `code_quality` and `copilot_code_review` rules; private: the `settings-as-code-report` marker label |
 | 3   | Module layer             | `files/<module>/settings.yml` and, for site, [settings.public.yml](../files/site/settings.public.yml)     | what selecting that module adds, as its layer file says                                                                                                       |
 | 4   | CodeQL layer             | [files/settings/codeql-public.yml](../files/settings/codeql-public.yml)                                   | the `code_scanning` rule, for public repos with a CodeQL toolchain                                                                                            |
@@ -85,6 +85,8 @@ The run itself is [platform/settings-apply.md](platform/settings-apply.md): its 
 ## What the baseline contains
 
 - **The shared `repository:` feature toggles** live in the fleet baseline; a repo overrides any of them by declaring its own value in its overlay.
+
+- **Actions may open pull requests:** `GITHUB_TOKEN` opens one only where the repository's create-and-approve flag is on, which the release leg's release PR and [a post-green hook's pull request](all-green.md#the-post-green-hook-in-every-managed-repository) both need. The baseline sets `actions.can_approve_pull_request_reviews`, and a repository turns it off in its overlay. Where it is still off, the job reds with `GitHub Actions is not permitted to create or approve pull requests` until the apply lands it.
 
 - **The exceptions live in the override layer** (layer 6 above), where no repo can opt out.
 

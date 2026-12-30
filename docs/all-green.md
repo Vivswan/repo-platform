@@ -122,12 +122,17 @@ Repo-platform's own run after the gate (the tag mover, the fleet sync and settin
 
 - A lane on any job the `release` job needs (the repo's post-green hook included) must be keyed per commit: under [the lane rule](#after-the-gate), a burst of merges can evict the release commit's pending job and strand its tag until a re-run.
 
-**The caller grants `GITHUB_TOKEN` two scopes,** the ceiling for every hook job (a called job cannot raise above its caller), and no knob narrows them per repository:
+**The caller grants `GITHUB_TOKEN` three scopes,** the ceiling for every hook job (a called job cannot raise above its caller), and no knob narrows them per repository:
 
-| Scope             | Why                                                                                                                                                                     |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `contents: write` | a hook may publish a fast-forward branch such as a packaged `latest`                                                                                                    |
-| `id-token: write` | a hook may mint the run's OIDC token for trusted publishing (npm, PyPI). GitHub artifact attestations need `attestations: write` too, which this ceiling does not grant |
+| Scope                  | Why                                                                                                                                                                     |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `contents: write`      | a hook may push a branch: a fast-forward `latest` for a packaged build, or a refreshed generated file                                                                   |
+| `id-token: write`      | a hook may mint the run's OIDC token for trusted publishing (npm, PyPI). GitHub artifact attestations need `attestations: write` too, which this ceiling does not grant |
+| `pull-requests: write` | a hook may open a pull request for a branch it pushed, with `GITHUB_TOKEN` and no personal or app token                                                                 |
+
+**A hook job holds the whole ceiling when neither it nor its workflow declares `permissions:`,** so the starter sets `contents: read` for the workflow and a job that writes raises itself with a job-level block, as [the checks starter does](new-repo.md#3-add-checks-to-checksyml).
+
+**A pull request `GITHUB_TOKEN` opens has its runs held for approval:** GitHub creates its `pull_request` runs (`all-green`, and the pr-title check where selected) in an approval-required state instead of starting them, so the owner starts them from the merge box's **Approve workflows to run**, as on every release-PR head. The repository flag that lets the token open one is [the baseline's](settings.md#what-the-baseline-contains).
 
 **The starter ships one no-op job** (a workflow_call cannot ship empty), and that job costs a runner allocation on every green push to main until the repository REPLACES it. Replace the no-op, do not append beside it.
 

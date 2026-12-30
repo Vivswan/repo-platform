@@ -127,7 +127,7 @@ GitHub releases are immutable once published, so every release moves through thr
 
 Around the cut itself:
 
-- **The release PR is `GITHUB_TOKEN`'s:** GitHub lets a workflow open one only where the repository allows Actions to create and approve pull requests. The module's settings layer ([files/release-please/settings.yml](../files/release-please/settings.yml)) grants it, and the central apply sets it once the rendered settings land. Until then the release job is red with `GitHub Actions is not permitted to create or approve pull requests`.
+- **The release PR is `GITHUB_TOKEN`'s:** it opens only where the repository allows Actions to create and approve pull requests, [the baseline's flag](settings.md#what-the-baseline-contains).
 
 - **The release-PR hook:** a run in which release-please creates or refreshes the release PR (a run finding no unreleased releasable commits triggers neither) calls the repo-owned `update-release-pr.yml` hook with the PR's number and head branch. Regenerating files that must ride in the release commit and updating version references go there. Its pushes with the default `GITHUB_TOKEN` give the PR a new run held for approval, like every release-PR head ([all-green.md](all-green.md#what-gates-what)).
 
