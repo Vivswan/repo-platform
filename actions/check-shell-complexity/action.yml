@@ -84,7 +84,7 @@ runs:
     - name: Post the findings as a sticky PR comment
       if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.check.outputs.report == 'findings' }}
       continue-on-error: true
-      uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+      uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
       with:
         header: repo-platform/check-shell-complexity
         path: ${{ runner.temp }}/check-shell-complexity-report.md
@@ -92,7 +92,7 @@ runs:
     - name: Remove a stale sticky comment
       if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.check.outputs.report == 'clean' }}
       continue-on-error: true
-      uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+      uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # v4.0.2
       with:
         header: repo-platform/check-shell-complexity
         delete: true

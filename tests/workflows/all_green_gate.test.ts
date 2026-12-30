@@ -9,6 +9,10 @@
 // The skeleton's one exception is a private repository's nightly, which runs no job: its gate stands down on that
 // run alone, by an event and a visibility no failed dependency changes. A needed job that runs wherever the gate
 // does never skips under it, so it stays off allowed-skips and an all-skipped run still cannot pass.
+//
+// The gate's two steps (uv fetching a python, alls-green judging) are spelled three times: the skeleton's job, ci.yml's,
+// and the last two steps of ci.yml's bare-runner job, where the gate runs in the baseline container. One test holds
+// the three equal, so a python or a pin bumped in one copy fails until the other two follow.
 
 import { expect, test } from "bun:test";
 import { parse as parseYaml } from "yaml";
@@ -17,12 +21,18 @@ import { sectionEntries } from "../../.github/scripts/sync/writer/settings_layer
 import { calledFunctions, evaluateCondition } from "../shared/github_expression.ts";
 import { shippedSource } from "../shared/shipped_source.ts";
 
+interface Step {
+  if?: string;
+  uses?: string;
+  with?: { "allowed-skips"?: string; [input: string]: unknown };
+}
+
 interface Job {
   needs?: string | string[];
   if?: string;
   name?: string;
   strategy?: unknown;
-  steps?: { with?: { "allowed-skips"?: string } }[];
+  steps?: Step[];
 }
 type Rule = { type: string; parameters?: { required_status_checks?: { context: string }[] } };
 
@@ -59,6 +69,14 @@ function runsOn(job: Job | undefined, run: Run): boolean {
 
 const needsOf = (job: Job | undefined): string[] =>
   typeof job?.needs === "string" ? [job.needs] : (job?.needs ?? []);
+
+/** The steps as every copy of the gate spells them: a step's own `if` dropped (the container's run after a failure),
+ *  and the judging step's inputs too, since they are each copy's own needs context and allowed-skips. */
+function gateSteps(steps: Step[] = []): Step[] {
+  return steps.map(({ if: _condition, with: inputs, ...step }) =>
+    step.uses?.startsWith("re-actors/alls-green@") ? step : { ...step, with: inputs },
+  );
+}
 
 const ownCi = workflowOf(".github/workflows/ci.yml");
 const fleetCi = workflowOf("files/base/.github/workflows/ci.yml");
@@ -116,3 +134,15 @@ test("both gate jobs post the check as CHECK_NAME, fail closed, and the override
     contexts: [CHECK_NAME],
   });
 });
+
+test.each([
+  ["ci.yml's gate", ci[CHECK_NAME]?.steps],
+  ["the bare container's gate", ci["bare-runner"]?.steps?.slice(-2)],
+])(
+  "%s spells the skeleton's gate steps, but for the step conditions and the judging step's inputs",
+  (_, steps) => {
+    const skeleton = gateSteps(fleetCi.jobs[CHECK_NAME]?.steps);
+    expect(skeleton).toHaveLength(2);
+    expect(gateSteps(steps)).toEqual(skeleton);
+  },
+);

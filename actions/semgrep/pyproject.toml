@@ -1,7 +1,7 @@
 [project]
 name = "semgrep-action"
 version = "0"
-requires-python = "==3.13.*"
+requires-python = "==3.15.*"
 dependencies = ["semgrep==1.190.0"]
 
 [tool.uv]

@@ -86,7 +86,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       # The cut: only the run that judged the release-PR merge tags it, whatever main does afterwards.
       # A re-run finds the merged PR already labelled tagged and cuts nothing.
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: cut
         if: steps.health.outputs.release-cut == 'true'
         with:
@@ -95,7 +95,7 @@ jobs:
           token: ${{ github.token }}
           skip-github-pull-request: true
       # Only while main still stands at the judged commit: a run whose commit is no longer the head leaves the refresh to the newer run.
-      - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
+      - uses: googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5.0.4
         id: propose
         if: steps.health.outputs.release-cut == 'false' && steps.health.outputs.head-current == 'true'
         with:
