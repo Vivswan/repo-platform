@@ -4,7 +4,7 @@
   "description": "Dependency manifest for the npm-publish action: npm is the pinned CLI the action publishes with, @actions/core annotates the run, zod reads the registry's record, p-wait-for polls it.",
   "devDependencies": {
     "@types/bun": "1.5.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "dependencies": {
     "@actions/core": "3.0.1",

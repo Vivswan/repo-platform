@@ -79,6 +79,7 @@ Rules a change keeps:
 - **Search is VitePress's own:** `../config.mts` sets `search: { provider: "local" }` and the theme adds nothing to it; `nav.css` styles the button VitePress renders.
 - **Dialogs are modal through reka-ui:** the diagram view gets the focus trap, Escape, the body scroll lock, `aria-hidden` on the rest of the page, and focus back on close.
 - **A new mermaid text surface** adds its pair to `theme_contrast.test.ts`, which lists the pairs by hand.
+- **Mermaid draws HTML labels only through its extension:** `mermaid-render.ts` registers `@mermaid-js/plugin-html-labels` (pinned exact beside `mermaid`) as it loads the package; without it mermaid 13 draws every label as SVG text laid out by its own measurer, not by the browser as HTML.
 - **The sidebar's ordering rule** is documented for fleet authors in `docs/modules/site.md` (Docs conventions); change `../sidebar.ts` and that page together.
 - **Anchors:** changing `../anchors.ts`'s algorithm changes every site's anchors at once.
 

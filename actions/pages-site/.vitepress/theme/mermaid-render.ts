@@ -15,8 +15,16 @@ export const MERMAID_ERROR_CLASS = "fleet-mermaid-error";
 let loading: Promise<Mermaid> | undefined;
 let generation = 0;
 
+/** mermaid with its HTML labels extension registered: mermaid 13's core draws every label as SVG text, and the
+ *  extension draws them as HTML measured in the page's own face, as mermaid 12 did, mounting them when the render's
+ *  `bindFunctions` runs over the inserted SVG. */
 function loadMermaid(): Promise<Mermaid> {
-  loading ??= import("mermaid").then((module) => module.default);
+  loading ??= Promise.all([import("mermaid"), import("@mermaid-js/plugin-html-labels")]).then(
+    async ([{ default: mermaid }, { htmlLabels }]) => {
+      await mermaid.registerPlugins([htmlLabels]);
+      return mermaid;
+    },
+  );
   return loading;
 }
 
@@ -49,42 +57,22 @@ function fail(mount: HTMLElement, error: unknown): void {
   mount.dataset.state = "error";
 }
 
-/** A face still in flight at the deadline is drawn in the fallback, exactly as a failed one is; unbounded, a request that never settles would leave every diagram on the page unrendered. */
-const FACE_DEADLINE_MS = 3_000;
-
-// The browser fetches a face only once laid-out text uses it, so the theme's mono face can still be in flight
-// when the pass starts, and mermaid would measure every label in the fallback face and draw it in the real one.
-function faceOrDeadline(font: string, text: string): Promise<void> {
-  const fonts: FontFaceSet | undefined = document.fonts;
-  if (fonts === undefined) return Promise.resolve();
-
-  return new Promise((resolve) => {
-    const deadline = setTimeout(resolve, FACE_DEADLINE_MS);
-    const settle = () => {
-      clearTimeout(deadline);
-      resolve();
-    };
-    fonts.load(font, text).then(settle, settle);
-  });
-}
-
-/** mermaid loaded, the face settled, and the theme applied, or null when the run was overtaken or the import failed
- *  (every mount then shows the failure). An import that failed offline is not cached: the next run tries again. */
+/** mermaid loaded and the theme applied, or null when the run was overtaken or the import failed (every mount then
+ *  shows the failure). An import that failed offline is not cached: the next run tries again. No wait for the theme's
+ *  mono face here: mermaid asks the browser for a diagram's faces itself and gives them three seconds before it
+ *  measures, so a second wait would only add to that deadline. */
 async function themedMermaid(
   run: number,
   themeVariables: ReturnType<typeof mermaidThemeVariables>,
-  face: Promise<void>,
   mounts: HTMLElement[],
 ): Promise<Mermaid | null> {
   try {
     const mermaid = await loadMermaid();
-    await face;
     if (run !== generation) return null;
 
     mermaid.initialize({
       startOnLoad: false,
       securityLevel: "strict",
-      suppressErrorRendering: true,
       theme: "base",
       themeVariables,
     });
@@ -112,11 +100,7 @@ export async function renderAll(dark: boolean): Promise<void> {
   );
   const slot = Number(document.documentElement.dataset.fleetHue);
   const themeVariables = mermaidThemeVariables(dark ? "dark" : "light", HUES[slot] ?? HUES[0]);
-  const face = faceOrDeadline(
-    `${themeVariables.fontSize} ${themeVariables.fontFamily}`,
-    sources.join(""),
-  );
-  const mermaid = await themedMermaid(run, themeVariables, face, mounts);
+  const mermaid = await themedMermaid(run, themeVariables, mounts);
   if (mermaid === null) return;
 
   for (const [index, mount] of mounts.entries()) {

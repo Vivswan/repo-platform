@@ -251,6 +251,16 @@ export function readAssets(site: string, rel: string): string {
     .join("\n");
 }
 
+/** The chunks holding mermaid itself among `files`, a built assets directory's: the version attribute every rendered
+ *  root carries marks them, and nothing else writes it. */
+export function mermaidChunks(
+  files: readonly { name: string; text: string }[],
+): { name: string; text: string }[] {
+  return files.filter(
+    (file) => file.name.endsWith(".js") && file.text.includes("data-mermaid-version"),
+  );
+}
+
 export function versionLabels(site: string): string[] {
   const index = JSON.parse(readSite(site, "versions.json")) as { versions: { label: string }[] };
   return index.versions.map((entry) => entry.label);

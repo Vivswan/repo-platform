@@ -1,9 +1,8 @@
 // bun has no DOM, so happy-dom gives this file a document; the global is removed when the file ends.
-// happy-dom has no document.fonts, so the face API the pass asks is the stub below, set per phase.
 
-import { afterAll, beforeEach, expect, jest, test } from "bun:test";
+import { afterAll, beforeEach, expect, test } from "bun:test";
 import { type Element, type HTMLElement, Window } from "happy-dom";
-import { HUES, SHARED_TOKENS } from "../../../actions/pages-site/.vitepress/theme/tokens.ts";
+import { HUES } from "../../../actions/pages-site/.vitepress/theme/tokens.ts";
 
 interface Held {
   resolve: () => void;
@@ -14,29 +13,17 @@ const stub = {
   failLoad: false,
   hold: false,
   held: [] as Held[],
-  holdFonts: false,
-  heldFonts: [] as Held[],
-  failFonts: false,
 };
 const calls = {
   loads: 0,
+  registered: [] as unknown[][],
   initialize: [] as Record<string, unknown>[],
   renders: [] as string[],
-  fontLoads: [] as [string, string][],
 };
-const fontsApi = {
-  load(font: string, text: string): Promise<unknown[]> {
-    calls.fontLoads.push([font, text]);
-    if (stub.failFonts) return Promise.reject(new Error("NetworkError"));
-    if (!stub.holdFonts) return Promise.resolve([]);
-    return new Promise((resolve, reject) =>
-      stub.heldFonts.push({ resolve: () => resolve([]), reject }),
-    );
-  },
-};
+
+const HTML_LABELS = { id: "html-labels" };
 const window = new Window();
 const page = window.document;
-const faces = page as unknown as { fonts: typeof fontsApi | undefined };
 Object.assign(globalThis, { document: page });
 afterAll(async () => {
   Reflect.deleteProperty(globalThis, "document");
@@ -46,6 +33,10 @@ afterAll(async () => {
 Bun.plugin({
   name: "mermaid-stub",
   setup(build) {
+    build.module("@mermaid-js/plugin-html-labels", () => ({
+      loader: "object",
+      exports: { htmlLabels: HTML_LABELS },
+    }));
     build.module("mermaid", () => {
       calls.loads += 1;
       if (stub.failLoad) throw new Error("offline");
@@ -53,6 +44,9 @@ Bun.plugin({
         loader: "object",
         exports: {
           default: {
+            async registerPlugins(plugins: unknown[]) {
+              calls.registered.push(plugins);
+            },
             initialize(config: Record<string, unknown>) {
               calls.initialize.push(config);
             },
@@ -110,14 +104,9 @@ async function heldRenders(count: number): Promise<void> {
  *  phase that redrew nothing still shows the previous phase's SVG, so a skipped redraw cannot pass as a fresh one. */
 function nextPhase(): void {
   calls.initialize.length = 0;
-  calls.fontLoads.length = 0;
   stub.failLoad = false;
   stub.hold = false;
   stub.held.length = 0;
-  stub.holdFonts = false;
-  stub.heldFonts.length = 0;
-  stub.failFonts = false;
-  faces.fonts = fontsApi;
 }
 beforeEach(() => {
   page.body.replaceChildren();
@@ -127,16 +116,17 @@ beforeEach(() => {
 });
 
 // First, before any run has loaded the package: a load that fails is not
-// cached, so the next run imports again (bun re-runs the stub's factory).
-test("no mount never loads mermaid or a face; a failed load is every mount's error and the next run loads again", async () => {
+// cached, so the next run imports again (bun re-runs the stub's factory). mermaid 13 draws SVG text labels until
+// the HTML labels extension is registered, so the pass registers it with the load, once.
+test("no mount never loads mermaid; a failed load is every mount's error and the next run loads again, registering the HTML labels extension once", async () => {
   await renderAll(true);
   expect(calls.loads).toBe(0);
-  expect(calls.fontLoads).toEqual([]);
   const first = mount("graph LR");
   const second = mount("graph TD");
   stub.failLoad = true;
   await renderAll(true);
   expect(calls.loads).toBe(1);
+  expect(calls.registered).toEqual([]);
   for (const element of [first, second]) {
     expect(shapes(element)[1]).toBe("p.fleet-mermaid-error:The diagram did not render: offline");
     expect(element.dataset.state).toBe("error");
@@ -146,6 +136,7 @@ test("no mount never loads mermaid or a face; a failed load is every mount's err
   await renderAll(true);
   await renderAll(false);
   expect(calls.loads).toBe(2);
+  expect(calls.registered).toEqual([[HTML_LABELS]]);
   expect(shapes(first)).toEqual([
     "pre.fleet-mermaid-source:graph LR",
     'div.fleet-mermaid-diagram:<svg data-render="3">graph LR</svg>',
@@ -159,8 +150,8 @@ test("no mount never loads mermaid or a face; a failed load is every mount's err
   expect([first.dataset.state, second.dataset.state]).toEqual(["rendered", "rendered"]);
 });
 
-// `securityLevel: strict` keeps HTML out of labels and `suppressErrorRendering` stops mermaid injecting an error SVG into
-// body; a broken diagram is the theme's to show, source kept.
+// `securityLevel: strict` keeps callbacks and unsafe URLs out of labels, and mermaid 13's render draws nothing into
+// the page; a broken diagram is the theme's to show, source kept.
 test("renders each mount in the mode's theme and hue, keeps a broken one's source with the error's first line", async () => {
   const good = mount("graph LR\n  A --> B");
   const bad = mount("graph LR\n  A -->");
@@ -182,13 +173,13 @@ test("renders each mount in the mode's theme and hue, keeps a broken one's sourc
   expect(calls.initialize).toHaveLength(1);
   const config = calls.initialize[0];
   expect(config.securityLevel).toBe("strict");
-  expect(config.suppressErrorRendering).toBe(true);
   const variables = config.themeVariables as { darkMode: boolean; nodeBorder: string };
   expect(variables.darkMode).toBe(true);
   expect(variables.nodeBorder).toBe(HUES[2].dark.hue);
 });
 
-// mermaid.render with a reused id collides on the temporary element it inserts, so every run mints new ids.
+// mermaid writes the render id on the SVG root, so every run mints new ids and a redraw is told apart from the
+// diagram it replaced.
 test("a re-render replaces the diagram or the error in place under new ids, so the mount never stacks two", async () => {
   const good = mount("graph LR\n  A --> B");
   const bad = mount("graph LR\n  A -->");
@@ -216,85 +207,6 @@ test("a re-render replaces the diagram or the error in place under new ids, so t
     "p.fleet-mermaid-error:The diagram did not render: Parse error on line 2:",
   ]);
   expect(good.dataset.state).toBe("error");
-});
-
-// Browser fact: a face is fetched only once laid-out text uses it, so without the wait mermaid measures every label in
-// the fallback face. The failed load, the deadline, and a document without the API are the never-block-the-page half.
-//   settles  -> initialize waits for it, the deadline is disarmed
-//   fails    -> draws in the fallback at once
-//   stalls   -> draws in the fallback when the deadline fires
-//   no API   -> no face request, draws at once
-test("initializes and draws only once the theme's mono face has loaded for every mount's text; a face that fails, stalls past the deadline, or has no API draws in the fallback", async () => {
-  const first = mount("graph LR\n  A --> B");
-  const second = mount("graph TD");
-  const drawn = () => [shapes(first), shapes(second), first.dataset.state, second.dataset.state];
-  const drawnAs = (a: number, b: number) => [
-    [
-      "pre.fleet-mermaid-source:graph LR\n  A --> B",
-      `div.fleet-mermaid-diagram:<svg data-render="${a}">graph LR\n  A --> B</svg>`,
-      "button.fleet-mermaid-zoom[Zoom the diagram]:Zoom",
-    ],
-    [
-      "pre.fleet-mermaid-source:graph TD",
-      `div.fleet-mermaid-diagram:<svg data-render="${b}">graph TD</svg>`,
-      "button.fleet-mermaid-zoom[Zoom the diagram]:Zoom",
-    ],
-    "rendered",
-    "rendered",
-  ];
-  stub.holdFonts = true;
-  const run = renderAll(false);
-  for (let i = 0; i < 100 && stub.heldFonts.length < 1; i += 1) await Bun.sleep(1);
-  // The face is asked for before the pass awaits the import, so a timer lets the import's
-  // microtasks drain: the pass is then parked on the face, or, without the wait, already drawn.
-  await Bun.sleep(10);
-  expect(calls.fontLoads).toEqual([
-    [
-      `${SHARED_TOKENS.code["--vp-code-font-size"]} ${SHARED_TOKENS.fonts["--vp-font-family-mono"]}`,
-      "graph LR\n  A --> Bgraph TD",
-    ],
-  ]);
-  expect(calls.loads).toBeGreaterThan(0);
-  expect(calls.initialize).toEqual([]);
-  expect(calls.renders).toEqual([]);
-  stub.heldFonts[0].resolve();
-  await run;
-  expect(calls.initialize).toHaveLength(1);
-  expect(drawn()).toEqual(drawnAs(1, 2));
-
-  nextPhase();
-  stub.failFonts = true;
-  await renderAll(true);
-  expect(calls.fontLoads).toHaveLength(1);
-  expect(drawn()).toEqual(drawnAs(3, 4));
-
-  nextPhase();
-  stub.holdFonts = true;
-  jest.useFakeTimers();
-  try {
-    const settled = renderAll(true);
-    expect(jest.getTimerCount()).toBe(1);
-    stub.heldFonts[0].resolve();
-    await settled;
-    expect(jest.getTimerCount()).toBe(0);
-    expect(drawn()).toEqual(drawnAs(5, 6));
-    const stalled = renderAll(false);
-    expect(jest.getTimerCount()).toBe(1);
-    jest.runOnlyPendingTimers();
-    await stalled;
-  } finally {
-    jest.useRealTimers();
-  }
-  expect(stub.heldFonts).toHaveLength(2);
-  expect(darkModes()).toEqual([true, false]);
-  expect(drawn()).toEqual(drawnAs(7, 8));
-
-  nextPhase();
-  faces.fonts = undefined;
-  await renderAll(true);
-  expect(calls.fontLoads).toEqual([]);
-  expect(calls.initialize).toHaveLength(1);
-  expect(drawn()).toEqual(drawnAs(9, 10));
 });
 
 // A pass stops at its next await once a newer one starts (a toggle mid-render, a navigation), so the newest theme

@@ -62,9 +62,7 @@ export function labelOf(known: FleetSyncLabels, scope: FleetSyncScope): string {
 }
 
 export type Note =
-  | { kind: "added" }
-  | { kind: "kept-off"; by: string }
-  | { kind: "refused"; error: string };
+  { kind: "added" } | { kind: "kept-off"; by: string } | { kind: "refused"; error: string };
 
 /** The comment's opening line and its closing line, around the listed paths. */
 function noteFrame(known: FleetSyncLabels, note: Note): [lead: string, closing: string] {

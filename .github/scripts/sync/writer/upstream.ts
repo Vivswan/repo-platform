@@ -21,8 +21,7 @@ export class UpstreamFailure extends Error {}
 
 /** One GET's outcome: the body, a failure worth another try, or one that is not. */
 type Attempt =
-  | { kind: "body"; text: string }
-  | { kind: "transient" | "final"; failure: UpstreamFailure };
+  { kind: "body"; text: string } | { kind: "transient" | "final"; failure: UpstreamFailure };
 
 /** CRLF and trailing whitespace would fail the fleet's text gates on the rendered file; only the blank lines around the
  *  body go, so an indented first line (a YAML list item) keeps its indentation, and the renderer owns every newline. */

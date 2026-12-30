@@ -329,6 +329,14 @@ test("readLayer accepts a removal and empty documents; readFleetLayer refuses a 
   );
 });
 
+// The library refuses the cycle as it parses, in its own words, so no layer exists to fold; its message reaches
+// a repository's hold row, and a library bump that changes it goes red here.
+test("readLayer refuses an alias naming its own ancestor at the parse", () => {
+  expect(() => readLayer("repository: &r {self: *r}\n", "here")).toThrow(
+    "here: alias *r refers back into the node its anchor &r opens (a YAML alias cycle), which no settings document can carry. An alias may only reference a completed node: write the value out again, or move the anchor to a sibling",
+  );
+});
+
 describe("foldSettings", () => {
   const layer = (name: string, text: string) => readLayer(text, name);
 
@@ -336,12 +344,6 @@ describe("foldSettings", () => {
   // here. The tracking-labels layer is built in code and never passes readLayer, so it meets the judgment at the
   // fold, where a tuple the labels shape refuses must hold the row rather than render.
   test.each<{ reason: string; layer: ReturnType<typeof readLayer>; message: string }>([
-    {
-      reason: "an alias naming its own ancestor",
-      layer: layer("here", "repository: &r {self: *r}\n"),
-      message:
-        "here has malformed section entries: repository.self.self refers back to one of its own containers",
-    },
     {
       reason: "a name-keyed section that is not a list of mappings",
       layer: layer("here", "labels: {bug: x}\n"),

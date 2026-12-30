@@ -85,9 +85,7 @@ export interface MainPosition {
 
 /** What to do with a version, judged against the registry's record. */
 export type Verdict =
-  | { action: "publish" }
-  | { action: "skip"; reason: string }
-  | { action: "fail"; reason: string };
+  { action: "publish" } | { action: "skip"; reason: string } | { action: "fail"; reason: string };
 
 /** What a phase reaches the outside world through. */
 export interface Tools {

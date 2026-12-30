@@ -4,7 +4,7 @@
   "description": "Dependency manifest for the validate-managed-files action: @actions/core annotates the step scripts under src/ and writes their summary lines, the hygiene validator carries no runtime dependency, and check.ts runs from the platform checkout with that checkout's dependencies.",
   "devDependencies": {
     "@types/bun": "1.5.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "dependencies": {
     "@actions/core": "3.0.1"

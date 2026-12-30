@@ -27,9 +27,7 @@ export function insideTarget(target: string, path: string): string {
 /** The link target is raw bytes, as the mirror writer and the validator hash it.
  *  Decoding would fold a malformed target onto the replacement character and let it pass as the recorded one. */
 export type Found =
-  | { kind: "absent" }
-  | { kind: "file"; bytes: Buffer }
-  | { kind: "link"; target: Buffer };
+  { kind: "absent" } | { kind: "file"; bytes: Buffer } | { kind: "link"; target: Buffer };
 
 export function probe(target: string, path: string): Found {
   const abs = insideTarget(target, path);
@@ -48,10 +46,7 @@ export function probe(target: string, path: string): Found {
 
 /** What sits at a path, in the words a report row uses. */
 export type Occupant =
-  | "a regular file"
-  | "a symbolic link"
-  | "a directory"
-  | "something that is not a regular file";
+  "a regular file" | "a symbolic link" | "a directory" | "something that is not a regular file";
 
 /** Unlike probe, a directory or a device is named for a hold instead of refused. */
 export function occupant(target: string, path: string): Occupant | null {

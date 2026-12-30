@@ -61,9 +61,7 @@ async function warn(message: string): Promise<void> {
 
 // A drop is a notice already printed, or a hand-written settings.yml counted and refused after the probes.
 type ProbeResult<T> =
-  | { kind: "pass"; value: T }
-  | { kind: "drop" }
-  | { kind: "unanswered"; detail: string };
+  { kind: "pass"; value: T } | { kind: "drop" } | { kind: "unanswered"; detail: string };
 
 // The push advertisement is git's, not the REST API, so its retries are this loop's; a REST read carries the client's.
 const PUSH_ATTEMPTS = 3;

@@ -36,8 +36,7 @@ export type ManifestRecord =
   | MirrorRecord;
 /** Silent means copy, in the record as in the registration; a symlink's hash covers its link target, a copy's the bytes. */
 export type MirrorRecord =
-  | { class: "mirror"; hash: string }
-  | { class: "mirror"; kind: "symlink"; hash: string };
+  { class: "mirror"; hash: string } | { class: "mirror"; kind: "symlink"; hash: string };
 
 export function mirrorRecord(kind: MirrorKind, hash: string): MirrorRecord {
   return kind === "symlink" ? { class: "mirror", kind, hash } : { class: "mirror", hash };
