@@ -1,8 +1,10 @@
-// The shipped floor (files/bun/biome.json, the bytes every bun repository lints under) keeps its merge semantics at the
-// biome the action pins: `extends` loads the local layer first and the managed file applies last, `linter.rules`
-// deep-merges so a local addition lands beneath the floor, and a local `overrides` entry still scopes a rule off by
-// path. A floor edit or a biome bump that changed any of these would let a repository lower the floor, green. The step
-// runs as the manifest spells it, over a scratch checkout holding the shipped bytes, with a PATH that holds no node.
+// The fleet lints under the shipped floor (files/bun/biome.json) at the biome the action pins, and relies on the rows
+// below holding across a floor edit or a biome bump. The Lint step runs here as the manifest spells it, over a scratch
+// checkout holding the shipped bytes, with a PATH that holds no node.
+//   extends       the local layer loads first and the managed file applies last
+//   linter.rules  deep-merges, so a local addition lands beneath the floor
+//   overrides     a local entry still scopes a rule off by path
+//   a refusal     a configuration biome rejects fails the step, floor-clean source or not
 
 import { expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -95,6 +97,13 @@ test.each<Row>([
     files: { "src/a.ts": CLEAN },
     exitCode: 0,
     named: [],
+  },
+  {
+    row: "(f) a local layer with a key biome does not know fails naming the key and the configuration error, floor-clean file or not",
+    local: '{"bogusKey": {"x": true}}',
+    files: { "src/a.ts": CLEAN },
+    exitCode: 1,
+    named: ["deserialize", "unknown key", "`bogusKey`", "configuration"],
   },
 ])("$row", ({ local, files, exitCode, named, unnamed }) => {
   const run = runBashStep(step, {
