@@ -4,7 +4,7 @@
 //   extends       the local layer loads first and the managed file applies last
 //   linter.rules  deep-merges, so a local addition lands beneath the floor
 //   overrides     a local entry still scopes a rule off by path
-//   a refusal     a configuration biome rejects fails the step, floor-clean source or not
+//   a refusal     biome's refusal of a configuration fails the step, floor-clean source or not
 
 import { expect, test } from "bun:test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -99,7 +99,7 @@ test.each<Row>([
     named: [],
   },
   {
-    row: "(f) a local layer with a key biome does not know fails naming the key and the configuration error, floor-clean file or not",
+    row: "(f) a local layer with a key unknown to biome fails, naming the key and the configuration error, floor-clean file or not",
     local: '{"bogusKey": {"x": true}}',
     files: { "src/a.ts": CLEAN },
     exitCode: 1,
