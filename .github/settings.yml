@@ -198,5 +198,7 @@ environments:
       _undeclared: delete
       entries:
         - name: main
+actions:
+  can_approve_pull_request_reviews: true
 pages:
   build_type: workflow
