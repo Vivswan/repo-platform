@@ -12,6 +12,11 @@ repository:
   allow_update_branch: true
   enable_automated_security_fixes: true
 
+# GitHub's one flag for a workflow creating or approving a pull request. A pull request opened with github.token (the
+# release leg's release PR, a post-green hook's refreshed branch) is refused without it.
+actions:
+  can_approve_pull_request_reviews: true
+
 # dependabot recreates `dependencies` and `github_actions` when missing (the base dependabot.yml always carries the github-actions ecosystem), so leaving either undeclared would loop delete/recreate nightly.
 # Per-ecosystem dependabot labels come from the toolchain modules' own settings.yml layers.
 labels:

@@ -22,6 +22,7 @@ import {
 
 import { parseFilesConfig } from "../../../actions/plan/files_config.ts";
 import type { Selection } from "../../../actions/shared/selection.ts";
+import { shippedSource } from "../../shared/shipped_source.ts";
 import { tempDirs } from "../../shared/temp_dir";
 
 const temp = tempDirs();
@@ -60,20 +61,31 @@ describe("the Actions grant", () => {
       .flatMap((job) => job.steps)
       .filter((step) => step.uses?.startsWith("googleapis/release-please-action@"));
 
-  // Cross-file with fleet-release.yml: the propose step opens the release PR with github.token, which GitHub refuses
-  // unless the repository grants Actions the flag, so the module that arms the leg must grant it.
-  test("the release leg proposes its PR with github.token, so selecting release-please grants the flag", () => {
+  // Cross-file with fleet-release.yml and the skeleton: the propose step opens the release PR with github.token, and
+  // the post-green caller's ceiling lets every repository's hook open one with it. GitHub refuses both without the
+  // flag, so the baseline grants it to every selection, release-please or not.
+  test("the release leg and the post-green ceiling open pull requests with github.token, so every selection grants the flag", () => {
     const proposing = releasePleaseSteps().filter(
       (step) => step.with?.["skip-github-pull-request"] !== true,
     );
-    expect(proposing.map((step) => step.with?.token)).toEqual(["${{ github.token }}"]);
-    expect(fleetFold(selection({ modules: ["release-please"] })).actions).toEqual({
-      can_approve_pull_request_reviews: true,
+    const skeleton = parseYaml(shippedSource("files/base/.github/workflows/ci.yml")) as {
+      jobs: Record<string, { permissions?: Record<string, string> }>;
+    };
+    const selections = [
+      selection({ modules: ["release-please"] }),
+      selection({ modules: ["bun", "pr-title"] }),
+      selection(),
+      selection({ private: true }),
+    ];
+    expect({
+      token: proposing.map((step) => step.with?.token),
+      hookCeiling: skeleton.jobs["post-green"].permissions?.["pull-requests"],
+      granted: selections.map((s) => fleetFold(s).actions),
+    }).toEqual({
+      token: ["${{ github.token }}"],
+      hookCeiling: "write",
+      granted: selections.map(() => ({ can_approve_pull_request_reviews: true })),
     });
-  });
-
-  test("a selection without release-please declares no Actions section, so the live setting stays as it is", () => {
-    expect(fleetFold(selection({ modules: ["bun", "pr-title"] })).actions).toBeUndefined();
   });
 });
 
