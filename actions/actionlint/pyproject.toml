@@ -1,7 +1,7 @@
 [project]
 name = "actionlint-action"
 version = "0"
-requires-python = "==3.13.*"
+requires-python = "==3.15.*"
 dependencies = ["pyflakes==4.1.0"]
 
 [tool.uv]

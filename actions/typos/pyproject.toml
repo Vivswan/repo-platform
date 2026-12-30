@@ -1,7 +1,7 @@
 [project]
 name = "typos-action"
 version = "0"
-requires-python = "==3.13.*"
+requires-python = "==3.15.*"
 dependencies = ["typos==1.53.0"]
 
 [tool.uv]
