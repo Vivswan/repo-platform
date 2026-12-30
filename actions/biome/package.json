@@ -3,10 +3,10 @@
   "private": true,
   "description": "Dependency manifest for the biome action: the one biome the fleet lints with.",
   "dependencies": {
-    "@biomejs/biome": "2.6.9"
+    "@biomejs/biome": "2.6.12"
   },
   "devDependencies": {
     "@types/bun": "1.5.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }
