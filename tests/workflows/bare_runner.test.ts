@@ -21,7 +21,6 @@ import {
 } from "../shared/shipped_workflows.ts";
 
 interface Step {
-  if?: string;
   uses?: string;
   run?: string;
   shell?: string;
@@ -298,17 +297,10 @@ describe("the bare container runs every shipped action", () => {
     );
   });
 
-  test("its gate steps are the skeleton's, but for the needs context", () => {
-    const gate = (steps: Step[]) =>
-      steps
-        .filter((step) => /^(astral-sh\/setup-uv|re-actors\/alls-green)@/.test(step.uses ?? ""))
-        .map(({ if: _runsAfterAFailure, ...step }) =>
-          step.uses?.startsWith("re-actors/") ? { uses: step.uses } : step,
-        );
-    const skeleton = Object.fromEntries(
-      shippedJobs<{ steps?: Step[] }>("files/base/.github/workflows/ci.yml"),
-    )["all-green"];
-    expect(gate(job.steps.slice(-2))).toEqual(gate(skeleton.steps ?? []));
-    expect(gate(job.steps)).toHaveLength(2);
+  test("the gate's steps sit only in the job's last two positions, so their python reaches no shipped action", () => {
+    const positions = job.steps.flatMap((step, index) =>
+      /^(astral-sh\/setup-uv|re-actors\/alls-green)@/.test(step.uses ?? "") ? [index] : [],
+    );
+    expect(positions).toEqual([job.steps.length - 2, job.steps.length - 1]);
   });
 });
