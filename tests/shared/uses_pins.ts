@@ -32,9 +32,9 @@ function pinOf(value: unknown, comment: string | null | undefined, file: string)
   };
 }
 
-/** Every `uses:` pin of a YAML source as the parser reads it, then those of its commented example lines, each comment
- *  read as a document of its own. A source is rendered first (shipped_source.ts): a placeholder is no YAML. */
-export function extractUsesPins(text: string, file: string): Pin[] {
+/** The `uses:` pins a YAML source declares, as the parser reads it: the ones GitHub runs and Dependabot bumps. A source
+ *  is rendered first (shipped_source.ts): a placeholder is no YAML. */
+export function declaredUsesPins(text: string, file: string): Pin[] {
   const pins: Pin[] = [];
   visit(parseDocument(text), {
     Pair(_key, pair, path) {
@@ -47,8 +47,17 @@ export function extractUsesPins(text: string, file: string): Pin[] {
       if (pin !== null) pins.push(pin);
     },
   });
+  return pins;
+}
+
+/** The declared pins, then those of the commented example lines, each comment read as a document of its own: the
+ *  one-sha census holds an example to the sha the live lines carry. */
+export function extractUsesPins(text: string, file: string): Pin[] {
   const comments = [...new Lexer().lex(text)].filter((token) => token.startsWith("#"));
-  return [...pins, ...comments.flatMap((comment) => extractUsesPins(comment.slice(1), file))];
+  return [
+    ...declaredUsesPins(text, file),
+    ...comments.flatMap((comment) => extractUsesPins(comment.slice(1), file)),
+  ];
 }
 
 export interface SelfPin {

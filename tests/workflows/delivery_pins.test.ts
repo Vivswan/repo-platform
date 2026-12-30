@@ -4,13 +4,18 @@
 //   Dependabot reaches the root and actions/** alone, so one sha per action repo-wide holds only if the files/** pins are held to theirs.
 
 import { describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
-import { isManaged } from "../../actions/shared/managed_header";
 import { DELIVERY_REF, PLATFORM_NAME, PLATFORM_OWNER } from "../../actions/shared/platform";
-import { actionManifestPaths } from "../../scripts/lib/action_steps";
 import { REPO_ROOT } from "../shared/action_step";
+import {
+  MANIFESTS,
+  managedRootCopy,
+  OWN_ROOT_WORKFLOWS,
+  ROOT_WORKFLOWS,
+  walk,
+} from "../shared/pin_sites";
 import { shippedSource } from "../shared/shipped_source";
 import {
   extractUsesPins,
@@ -21,14 +26,6 @@ import {
   sourceSelfPins,
 } from "../shared/uses_pins";
 
-/** Every regular file under `rel`, by its path from the repository root; a symbolic link is no file. */
-function walk(rel: string): string[] {
-  return readdirSync(join(REPO_ROOT, rel), { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => relative(REPO_ROOT, join(entry.parentPath, entry.name)))
-    .sort();
-}
-
 function read(rel: string): string {
   return readFileSync(join(REPO_ROOT, rel), "utf-8");
 }
@@ -37,22 +34,12 @@ function exists(rel: string): boolean {
   return existsSync(join(REPO_ROOT, rel));
 }
 
-/** True for a root workflow the self-sync wrote from its files/ source, which the managed header marks. */
-export function managedRootCopy(site: { path: string; text: string }): boolean {
-  return site.path.startsWith(".github/workflows/") && isManaged(site.text);
-}
-
 // Two rules part the censuses on a managed root copy of a shipped workflow. The sha agreement judges it once, under
 // files/: the managed-files check holds the root copy to the recorded build's render, so only the shipped source can
 // take a bump before the self-sync. The self-pin census keeps it: a root copy that calls an action a PR deletes breaks
 // at the stable move, before the self-sync rewrites it. Docs and skills join the self pins, since their examples spell
 // the shape a reader copies.
 
-const MANIFESTS = actionManifestPaths(join(REPO_ROOT, "actions"));
-const ROOT_WORKFLOWS = walk(".github/workflows").map((path) => ({ path, text: read(path) }));
-const OWN_ROOT_WORKFLOWS = ROOT_WORKFLOWS.filter((site) => !managedRootCopy(site)).map(
-  (site) => site.path,
-);
 const PIN_SITES = [...walk("files"), ...OWN_ROOT_WORKFLOWS, ...MANIFESTS];
 const SELF_PIN_SITES = [
   ...walk("files"),
