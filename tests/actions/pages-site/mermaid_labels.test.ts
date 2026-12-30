@@ -97,8 +97,12 @@ const TIMELINE_SCRIPT = `(() => {
 
 const SETTLED = `document.querySelector(".fleet-mermaid") !== null && [...document.querySelectorAll(".fleet-mermaid")].every((mount) => mount.dataset.state !== undefined)`;
 
-const mermaidFetched = (chunkNames: string[]) =>
-  `performance.getEntriesByType("resource").some((entry) => ${JSON.stringify(chunkNames)}.some((name) => entry.name.endsWith("/" + name)))`;
+/** Runs in the page: whether one of `chunkNames` has been fetched. */
+function mermaidFetched(chunkNames: string[]): boolean {
+  return performance
+    .getEntriesByType("resource")
+    .some((entry) => chunkNames.some((name) => entry.name.endsWith(`/${name}`)));
+}
 
 const MEASURE = `(() => {
   const round = (n) => Math.round(n * 10) / 10;
@@ -218,7 +222,7 @@ async function settle(fonts: "served" | "held" | "refused"): Promise<Settled> {
     await page.goto(`http://127.0.0.1:${server!.port}${PAGE}`, { waitUntil: "domcontentloaded" });
     if (faces !== null && fonts === "held") {
       await faces.requested;
-      await page.waitForFunction(mermaidFetched(mermaidChunkNames));
+      await page.waitForFunction(mermaidFetched, {}, mermaidChunkNames);
       await faces.release();
     }
     await page.waitForFunction(SETTLED, { polling: "mutation" });
