@@ -46,9 +46,7 @@ const SENT_ONCE = { retries: 0 };
 
 /** One read's outcome. `not-found` is GitHub's 404 and nothing else; `failed` is every other non-answer, its reason safe for a public log. */
 export type Read<T> =
-  | { kind: "ok"; value: T }
-  | { kind: "not-found" }
-  | { kind: "failed"; reason: string };
+  { kind: "ok"; value: T } | { kind: "not-found" } | { kind: "failed"; reason: string };
 
 /** One write's outcome. `refused` is GitHub's own 4xx, an answer whose status the caller reads (a 422 the thing already
  *  exists); `failed` is every non-answer, its reason safe for a public log. */

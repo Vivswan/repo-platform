@@ -22,6 +22,7 @@ import {
   linkCheckInputs,
   linkCheckRemap,
   MERMAID_MOUNT_HTML,
+  mermaidChunks,
   ownedBy,
   present,
   type RunnerTemp,
@@ -322,22 +323,22 @@ describe("the theme in the built pages", () => {
   });
 
   test("renders a mermaid fence as the mount with its escaped source, and loads mermaid only from it", () => {
-    // Only a real vite build shows which chunk holds mermaid and which pages preload it: the package is its own
-    // chunk (mermaidAPI is its export, in nothing else), no page's HTML preloads or scripts it, and the theme
-    // chunk that owns the mount reaches it by dynamic import alone.
+    // Only a real vite build shows which chunks hold mermaid and which pages preload them: the package is its own
+    // chunks, no page's HTML preloads or scripts one, and the theme chunk that owns the mount reaches them by dynamic
+    // import alone.
     const alerts = readSite(site, "docs/latest/alerts.html");
     expect(alerts).toContain(MERMAID_MOUNT_HTML);
     expect(alerts).not.toContain("language-mermaid");
     const scripts = assetFiles(site, "docs/latest/assets").filter((file) =>
       file.name.endsWith(".js"),
     );
-    const mermaidChunks = scripts.filter((file) => file.text.includes("mermaidAPI"));
-    expect(mermaidChunks.length).toBeGreaterThan(0);
+    const mermaid = mermaidChunks(scripts);
+    expect(mermaid.length).toBeGreaterThan(0);
     const themeChunk = scripts.filter((file) => file.text.includes("fleet-mermaid-diagram"));
     expect(themeChunk).toHaveLength(1);
-    expect(mermaidChunks.some((chunk) => themeChunk[0].text.includes(chunk.name))).toBe(true);
+    expect(mermaid.some((chunk) => themeChunk[0].text.includes(chunk.name))).toBe(true);
     for (const page of [latestIndex, alerts, readSite(site, "docs/latest/setup.html")]) {
-      expect(mermaidChunks.filter((chunk) => page.includes(chunk.name))).toEqual([]);
+      expect(mermaid.filter((chunk) => page.includes(chunk.name))).toEqual([]);
     }
     expect(latestAssets).toContain(".fleet-mermaid{");
   });

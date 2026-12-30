@@ -9,8 +9,7 @@ import { messageOf } from "./action_runtime.ts";
 
 /** The three outcomes an action distinguishes (its `report` output). */
 export type Outcome<Verdict> =
-  | { state: "findings" | "clean"; verdict: Verdict }
-  | { state: "error"; message: string };
+  { state: "findings" | "clean"; verdict: Verdict } | { state: "error"; message: string };
 
 /** One annotation: `file` and `line` anchor it on the diff when they are the finding's own. */
 export interface Annotation {

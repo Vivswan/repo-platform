@@ -426,10 +426,11 @@ describe("renderSettings", () => {
       ),
     },
     {
+      // The library refuses the cycle as it parses the overlay, in its own words.
       reason: "an overlay whose alias names its own ancestor",
       overrides: { overlay: "repository: &r {private: false, self: *r}\n" },
       detail: expect.stringContaining(
-        ".github/settings.local.yml has malformed section entries: repository.self.self refers back to one of its own containers",
+        ".github/settings.local.yml: alias *r refers back into the node its anchor &r opens (a YAML alias cycle)",
       ),
     },
     {

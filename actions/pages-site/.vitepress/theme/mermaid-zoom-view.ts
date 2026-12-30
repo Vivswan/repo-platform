@@ -1,8 +1,9 @@
 // The full-size view of one rendered diagram. Mermaid draws its SVG at width 100% under a max-width, so in the column
 // it only ever shrinks; the view is reka-ui's modal Dialog holding a copy of the SVG at its viewBox size. The copy keeps
-// the SVG's id: mermaid scopes the styles inside the SVG to that id, so a renamed copy would lose them. Panzoom drives
-// the canvas around the copy, not the copy itself, so a redraw swaps the copy under an untouched transform; `animate`
-// stays off, so nothing here moves on its own.
+// the SVG's id, the one name the column's diagram and the view's copy share, so a redraw under an open view shows on
+// both as a new id; mermaid 13 scopes no style to it, so the duplicate is inert. Panzoom drives the canvas around the
+// copy, not the copy itself, so a redraw swaps the copy under an untouched transform; `animate` stays off, so nothing
+// here moves on its own.
 
 import Panzoom, { type PanzoomObject } from "@panzoom/panzoom";
 import {

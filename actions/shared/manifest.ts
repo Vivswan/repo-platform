@@ -21,12 +21,7 @@ export function isRecordedClass(value: string): value is RecordedClass {
 }
 
 export type JsonValue =
-  | null
-  | boolean
-  | number
-  | string
-  | JsonValue[]
-  | { [key: string]: JsonValue };
+  null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 
 /** The writer prints every entry through this, so two syncs' manifests share one byte layout. */
 export function entryBody(fields: Record<string, JsonValue>): string {

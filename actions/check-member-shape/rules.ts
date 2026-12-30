@@ -8,10 +8,7 @@ import type { Block, Item, Source } from "./records.ts";
 
 /** The four rules, each a finding's name. */
 export type Rule =
-  | "blank-line-between-members"
-  | "one-line-comment"
-  | "all-or-none"
-  | "constant-spacing";
+  "blank-line-between-members" | "one-line-comment" | "all-or-none" | "constant-spacing";
 
 /** `line` is 1-based: the item's own line, or its comment's first line for a comment-shape finding. */
 export interface Finding {

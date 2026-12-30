@@ -19,9 +19,7 @@ export function messageOf(cause: unknown): string {
 
 /** The deadline wins over the exit code: a child that exited 0 while an orphan held its pipe open still hit the deadline. */
 export type ChildExit =
-  | { kind: "exited"; code: number }
-  | { kind: "signaled"; signal: string }
-  | { kind: "timed-out" };
+  { kind: "exited"; code: number } | { kind: "signaled"; signal: string } | { kind: "timed-out" };
 
 /** bun names the signal or, since 1.4.3's types, numbers it. */
 export function childExit(proc: {

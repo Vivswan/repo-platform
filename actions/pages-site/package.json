@@ -7,6 +7,7 @@
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/wix-madefor-display": "^5.3.1",
     "@fontsource-variable/wix-madefor-text": "^5.3.1",
+    "@mermaid-js/plugin-html-labels": "13.0.0",
     "@panzoom/panzoom": "4.6.2",
     "entities": "^9.0.0",
     "github-slugger": "^2.0.0",

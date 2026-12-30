@@ -3,7 +3,7 @@
 // page draws the SVG inside the article, so an article rule reaching a label, or a face that
 // arrives after the measuring pass, cuts or shifts the drawn text. Headless Chrome (CHROME_BIN,
 // else the platform's install) loads the fixture from a local server with the mono face served,
-// held back until the pass is waiting on it, or refused, and every label must end inside its
+// held back until mermaid is loading, or refused, and every label must end inside its
 // foreignObject and its node's shape each time, the held page ending in the served page's
 // geometry. The browser harness is headless_chrome.ts.
 
@@ -13,10 +13,12 @@ import { join } from "node:path";
 import type { Browser, HTTPRequest, Page } from "puppeteer-core";
 import { SHARED_TOKENS } from "../../../actions/pages-site/.vitepress/theme/tokens.ts";
 import {
+  assetFiles,
   buildSite,
   commitAll,
   describeRun,
   initRepo,
+  mermaidChunks,
   runnerTemp,
   siteConfig,
   TEST_TIMEOUT_MS,
@@ -50,8 +52,9 @@ interface Settled {
 //                         the flowchart it was reported in
 //   TIMELINE_SCRIPT       installed before any page script: whether the mono face was usable when the first mount
 //                         reported a state
-//   WHEN_MERMAID_FETCHED  the mermaid chunk fetched means the pass is past its import and, with the face held,
-//                         waiting on it
+//   mermaidFetched        a chunk holding mermaid fetched, so the face is released into a page that has begun loading
+//                         mermaid, and the geometry then drawn is compared with the served page's; the chunks are
+//                         named after the build, since no name says mermaid
 
 const DOCS_MD = `# Fixture
 
@@ -92,29 +95,10 @@ const TIMELINE_SCRIPT = `(() => {
   }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-state"] });
 })()`;
 
-const WHEN_SETTLED = `new Promise((resolve) => {
-  const settled = () => {
-    const mounts = [...document.querySelectorAll(".fleet-mermaid")];
-    return mounts.length > 0 && mounts.every((mount) => mount.dataset.state !== undefined);
-  };
-  if (settled()) return resolve(true);
-  new MutationObserver((_, observer) => {
-    if (!settled()) return;
-    observer.disconnect();
-    resolve(true);
-  }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-state"] });
-})`;
+const SETTLED = `document.querySelector(".fleet-mermaid") !== null && [...document.querySelectorAll(".fleet-mermaid")].every((mount) => mount.dataset.state !== undefined)`;
 
-const WHEN_MERMAID_FETCHED = `new Promise((resolve) => {
-  const fetched = () =>
-    performance.getEntriesByType("resource").some((entry) => /mermaid/.test(entry.name));
-  if (fetched()) return resolve(true);
-  new PerformanceObserver((_, observer) => {
-    if (!fetched()) return;
-    observer.disconnect();
-    resolve(true);
-  }).observe({ type: "resource", buffered: true });
-})`;
+const mermaidFetched = (chunkNames: string[]) =>
+  `performance.getEntriesByType("resource").some((entry) => ${JSON.stringify(chunkNames)}.some((name) => entry.name.endsWith("/" + name)))`;
 
 const MEASURE = `(() => {
   const round = (n) => Math.round(n * 10) / 10;
@@ -195,6 +179,7 @@ async function interceptFaces(
 
 let browser: Browser | undefined;
 let server: ReturnType<typeof Bun.serve> | undefined;
+let mermaidChunkNames: string[] = [];
 
 // Registered before tempDirs() so Chrome is gone before its profile directory is removed.
 afterAll(async () => {
@@ -215,6 +200,11 @@ beforeAll(async () => {
     CONFIG: siteConfig({ site_title: "Fixture" }),
   });
   if (result.exitCode !== 0) throw new Error(`the fixture build failed: ${describeRun(result)}`);
+  mermaidChunkNames = mermaidChunks(assetFiles(runner.site, "latest/assets")).map(
+    (chunk) => chunk.name,
+  );
+  if (mermaidChunkNames.length === 0)
+    throw new Error("no built chunk carries mermaid's version attribute");
   server = serve(runner.site, "/fixture-repo");
   browser = await launchChrome(temp.dir("mermaid-labels-chrome-"));
 }, TEST_TIMEOUT_MS);
@@ -228,10 +218,10 @@ async function settle(fonts: "served" | "held" | "refused"): Promise<Settled> {
     await page.goto(`http://127.0.0.1:${server!.port}${PAGE}`, { waitUntil: "domcontentloaded" });
     if (faces !== null && fonts === "held") {
       await faces.requested;
-      await evaluate(page, WHEN_MERMAID_FETCHED);
+      await page.waitForFunction(mermaidFetched(mermaidChunkNames));
       await faces.release();
     }
-    await evaluate(page, WHEN_SETTLED);
+    await page.waitForFunction(SETTLED, { polling: "mutation" });
     return await evaluate<Settled>(page, MEASURE);
   } finally {
     await page.close();
