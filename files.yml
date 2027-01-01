@@ -120,55 +120,55 @@ files:
       Windows:
         {
           repository: github/gitignore,
-          sha: 34e7fdd2349595fbbdfa2fb4958a1bd2fb0d9303,
+          sha: 69439cbd0a51cfc2078162a8179bcfba68ceeb42,
           path: Global/Windows.gitignore,
         }
       macOS:
         {
           repository: github/gitignore,
-          sha: 34e7fdd2349595fbbdfa2fb4958a1bd2fb0d9303,
+          sha: 69439cbd0a51cfc2078162a8179bcfba68ceeb42,
           path: Global/macOS.gitignore,
         }
       Linux:
         {
           repository: github/gitignore,
-          sha: 34e7fdd2349595fbbdfa2fb4958a1bd2fb0d9303,
+          sha: 69439cbd0a51cfc2078162a8179bcfba68ceeb42,
           path: Global/Linux.gitignore,
         }
       VSCode:
         {
           repository: github/gitignore,
-          sha: 34e7fdd2349595fbbdfa2fb4958a1bd2fb0d9303,
+          sha: 69439cbd0a51cfc2078162a8179bcfba68ceeb42,
           path: Global/VisualStudioCode.gitignore,
         }
       JetBrains:
         {
           repository: github/gitignore,
-          sha: 34e7fdd2349595fbbdfa2fb4958a1bd2fb0d9303,
+          sha: 69439cbd0a51cfc2078162a8179bcfba68ceeb42,
           path: Global/JetBrains.gitignore,
         }
       Node:
         {
           repository: github/gitignore,
-          sha: 34e7fdd2349595fbbdfa2fb4958a1bd2fb0d9303,
+          sha: 69439cbd0a51cfc2078162a8179bcfba68ceeb42,
           path: Node.gitignore,
         }
       bun:
         {
           repository: github/gitignore,
-          sha: 34e7fdd2349595fbbdfa2fb4958a1bd2fb0d9303,
+          sha: 69439cbd0a51cfc2078162a8179bcfba68ceeb42,
           path: bun.gitignore,
         }
       Python:
         {
           repository: github/gitignore,
-          sha: 34e7fdd2349595fbbdfa2fb4958a1bd2fb0d9303,
+          sha: 69439cbd0a51cfc2078162a8179bcfba68ceeb42,
           path: Python.gitignore,
         }
       Rust:
         {
           repository: github/gitignore,
-          sha: 34e7fdd2349595fbbdfa2fb4958a1bd2fb0d9303,
+          sha: 69439cbd0a51cfc2078162a8179bcfba68ceeb42,
           path: Rust.gitignore,
         }
       fuzzer: files/fuzzer/fuzzer.gitignore
